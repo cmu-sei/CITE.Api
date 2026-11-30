@@ -127,11 +127,20 @@ public class PermissionClaimsCacheHandlerTests
         public List<Guid> Invalidated { get; } = [];
         public bool InvalidatedAll { get; set; }
 
-        public Task<IReadOnlyList<Claim>> GetOrLoadAsync(Guid userId, string fingerprint, Func<Task<PermissionClaimsLoadResult>> load, CancellationToken cancellationToken = default) =>
+        public Task<IReadOnlyList<Claim>> GetOrLoadAsync<TService>(Guid userId, string fingerprint, Func<TService, Task<PermissionClaimsLoadResult>> load)
+            where TService : notnull =>
             throw new NotSupportedException();
 
-        public void Invalidate(Guid userId) => Invalidated.Add(userId);
+        public ValueTask Invalidate(Guid userId)
+        {
+            Invalidated.Add(userId);
+            return ValueTask.CompletedTask;
+        }
 
-        public void InvalidateAll() => InvalidatedAll = true;
+        public ValueTask InvalidateAll()
+        {
+            InvalidatedAll = true;
+            return ValueTask.CompletedTask;
+        }
     }
 }

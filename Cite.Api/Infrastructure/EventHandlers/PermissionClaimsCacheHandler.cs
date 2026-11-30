@@ -110,16 +110,8 @@ namespace Cite.Api.Infrastructure.EventHandlers
 
         public Task Handle(EntityDeleted<TeamRoleEntity> notification, CancellationToken cancellationToken) => InvalidateAll();
 
-        private Task Invalidate(System.Guid userId)
-        {
-            cache.Invalidate(userId);
-            return Task.CompletedTask;
-        }
+        private Task Invalidate(System.Guid userId) => cache.Invalidate(userId).AsTask();
 
-        private Task InvalidateAll()
-        {
-            cache.InvalidateAll();
-            return Task.CompletedTask;
-        }
+        private Task InvalidateAll() => cache.InvalidateAll().AsTask();
     }
 }

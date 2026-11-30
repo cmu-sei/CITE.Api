@@ -4,6 +4,7 @@
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using Crucible.Common.Authentication.Claims;
+using Microsoft.Extensions.Caching.Hybrid;
 using Crucible.Common.EntityEvents.Events;
 using Microsoft.Extensions.DependencyInjection;
 using Cite.Api.Data.Models;
@@ -92,7 +93,7 @@ public class UserClaimsServiceTests(DatabaseFixture fixture) : DatabaseTestBase(
         await Seed(role);
         user.RoleId = role.Id;
         await Seed(user);
-        var cache = new PermissionClaimsCache();
+        var cache = NewCache();
         var options = new ClaimsTransformationOptions { EnableCaching = true, CacheExpirationSeconds = 60 };
         await using (var first = NewContext())
         {
@@ -118,7 +119,7 @@ public class UserClaimsServiceTests(DatabaseFixture fixture) : DatabaseTestBase(
         await Seed(role);
         user.RoleId = role.Id;
         await Seed(user);
-        var cache = new PermissionClaimsCache();
+        var cache = NewCache();
         var options = new ClaimsTransformationOptions { EnableCaching = true, CacheExpirationSeconds = 60 };
         await using (var first = NewContext())
         {
@@ -154,7 +155,7 @@ public class UserClaimsServiceTests(DatabaseFixture fixture) : DatabaseTestBase(
         await Seed(role);
         var user = TestData.User(roleId: role.Id);
         await Seed(user);
-        var cache = new CountingCache();
+        var cache = new CountingCache(NewCache());
         await using (var first = NewContext())
         {
             await new UserClaimsService(first, cache, IdPOptions()).AddUserClaims(Token(user.Id, "token-1", ["observer"], ["blue cell"]), true);
@@ -177,7 +178,7 @@ public class UserClaimsServiceTests(DatabaseFixture fixture) : DatabaseTestBase(
     {
         var user = TestData.User();
         await Seed(user);
-        var cache = new CountingCache();
+        var cache = new CountingCache(NewCache());
 
         await using (var first = NewContext())
         {
@@ -200,7 +201,7 @@ public class UserClaimsServiceTests(DatabaseFixture fixture) : DatabaseTestBase(
     public async Task Parallel_requests_from_one_user_load_from_the_database_once()
     {
         var (user, _) = await SeedEveryKindOfPermission();
-        var cache = new CountingCache();
+        var cache = new CountingCache(NewCache());
         const int requests = 20;
         var contexts = Enumerable.Range(0, requests).Select(_ => NewContext()).ToArray();
 
@@ -229,7 +230,7 @@ public class UserClaimsServiceTests(DatabaseFixture fixture) : DatabaseTestBase(
     public async Task The_cached_claims_are_the_ones_the_database_grants()
     {
         var (user, _) = await SeedEveryKindOfPermission();
-        var cache = new CountingCache();
+        var cache = new CountingCache(NewCache());
 
         foreach (var jti in new[] { "token-1", "token-2" })
         {
@@ -254,7 +255,7 @@ public class UserClaimsServiceTests(DatabaseFixture fixture) : DatabaseTestBase(
         var team = TestData.Team(evaluation.Id, teamType.Id);
         var teamRole = TestData.TeamRole(TeamPermission.EditTeamScore);
         await Seed(user, scoringModel, evaluation, teamType, team, teamRole);
-        var cache = new CountingCache();
+        var cache = new CountingCache(NewCache());
         await using (var first = NewContext())
         {
             var before = await new UserClaimsService(first, cache, IdPOptions()).AddUserClaims(Token(user.Id, "token-1"), true);
@@ -288,7 +289,7 @@ public class UserClaimsServiceTests(DatabaseFixture fixture) : DatabaseTestBase(
         var team = TestData.Team(evaluation.Id, teamType.Id);
         var teamRole = TestData.TeamRole(TeamPermission.ViewTeam);
         await Seed(user, scoringModel, evaluation, teamType, team, teamRole);
-        var cache = new CountingCache();
+        var cache = new CountingCache(NewCache());
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddSingleton<IPermissionClaimsCache>(cache);
@@ -330,7 +331,7 @@ public class UserClaimsServiceTests(DatabaseFixture fixture) : DatabaseTestBase(
         await Seed(role);
         var user = TestData.User(roleId: role.Id);
         await Seed(user);
-        var cache = new CountingCache();
+        var cache = new CountingCache(NewCache());
         await using (var first = NewContext())
         {
             await new UserClaimsService(first, cache, IdPOptions()).AddUserClaims(Token(user.Id, "token-1", ["blue-team"]), true);
@@ -355,7 +356,7 @@ public class UserClaimsServiceTests(DatabaseFixture fixture) : DatabaseTestBase(
     public async Task A_user_with_no_row_is_not_cached_so_the_next_request_creates_it()
     {
         var userId = Guid.NewGuid();
-        var cache = new CountingCache();
+        var cache = new CountingCache(NewCache());
         await using (var first = NewContext())
         {
             await new UserClaimsService(first, cache, IdPOptions()).AddUserClaims(Token(userId, "token-1"), false);
@@ -376,7 +377,7 @@ public class UserClaimsServiceTests(DatabaseFixture fixture) : DatabaseTestBase(
     {
         var user = TestData.User(name: "Old Name");
         await Seed(user);
-        var cache = new CountingCache();
+        var cache = new CountingCache(NewCache());
         await using (var first = NewContext())
         {
             await new UserClaimsService(first, cache, IdPOptions()).AddUserClaims(Token(user.Id, "token-1", name: "Old Name"), true);
@@ -390,10 +391,8 @@ public class UserClaimsServiceTests(DatabaseFixture fixture) : DatabaseTestBase(
         Assert.Equal("New Name", (await ReadBack(db => db.Users.SingleAsync(x => x.Id == user.Id, Ct))).Name);
     }
 
-    private readonly PermissionClaimsCache _cache = new();
-
     private UserClaimsService Service(Cite.Api.Data.CiteContext context, ClaimsTransformationOptions options) =>
-        new(context, _cache, options);
+        new(context, NewCache(), options);
 
     private static ClaimsTransformationOptions IdPOptions() => new()
     {
@@ -476,23 +475,36 @@ public class UserClaimsServiceTests(DatabaseFixture fixture) : DatabaseTestBase(
         Assert.Contains(TeamPermission.EditTeamScore, team.Permissions);
     }
 
-    /// <summary>The real cache, counting the loads it runs: each one is a round of permission queries.</summary>
-    private sealed class CountingCache : IPermissionClaimsCache
+    /// <summary>
+    /// The real cache over this test's database: each load resolves a <see cref="CiteContext"/> from a scope of its
+    /// own, as it does in the application, and the scope disposes it.
+    /// </summary>
+    private PermissionClaimsCache NewCache()
     {
-        private readonly PermissionClaimsCache _inner = new();
+        var services = new ServiceCollection();
+        services.AddHybridCache();
+        services.AddScoped(_ => NewContext());
+        var provider = services.BuildServiceProvider();
+        return new PermissionClaimsCache(provider.GetRequiredService<HybridCache>(), provider.GetRequiredService<IServiceScopeFactory>());
+    }
+
+    /// <summary>The real cache, counting the loads it runs: each one is a round of permission queries.</summary>
+    private sealed class CountingCache(PermissionClaimsCache inner) : IPermissionClaimsCache
+    {
         private int _loads;
 
         public int Loads => Volatile.Read(ref _loads);
 
-        public Task<IReadOnlyList<Claim>> GetOrLoadAsync(Guid userId, string fingerprint, Func<Task<PermissionClaimsLoadResult>> load, CancellationToken cancellationToken = default) =>
-            _inner.GetOrLoadAsync(userId, fingerprint, () =>
+        public Task<IReadOnlyList<Claim>> GetOrLoadAsync<TService>(Guid userId, string fingerprint, Func<TService, Task<PermissionClaimsLoadResult>> load)
+            where TService : notnull =>
+            inner.GetOrLoadAsync<TService>(userId, fingerprint, service =>
             {
                 Interlocked.Increment(ref _loads);
-                return load();
-            }, cancellationToken);
+                return load(service);
+            });
 
-        public void Invalidate(Guid userId) => _inner.Invalidate(userId);
+        public ValueTask Invalidate(Guid userId) => inner.Invalidate(userId);
 
-        public void InvalidateAll() => _inner.InvalidateAll();
+        public ValueTask InvalidateAll() => inner.InvalidateAll();
     }
 }

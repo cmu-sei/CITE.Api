@@ -69,19 +69,26 @@ namespace Cite.Api.Services
                 this.GetClaimsFromToken(principal, _options.GroupsClaimPath).Select(x => x.ToLower()).ToArray() :
                 [];
 
-            Task<PermissionClaimsLoadResult> load() => LoadClaims(userId, name, update, tokenRoleNames, tokenGroupNames);
-
+            // a shared load gets a CiteContext from a scope of its own; without caching nothing shares it, so this
+            // request's context will do
             var claims = _options.EnableCaching ?
-                await _cache.GetOrLoadAsync(userId, PermissionClaimsFingerprint.Create(ignoreCase: false, tokenRoleNames, tokenGroupNames, [name ?? string.Empty]), load) :
-                (await load()).Claims;
+                await _cache.GetOrLoadAsync<CiteContext>(
+                    userId,
+                    PermissionClaimsFingerprint.Create(ignoreCase: false, tokenRoleNames, tokenGroupNames, [name ?? string.Empty]),
+                    db => LoadClaims(db, userId, name, update, tokenRoleNames, tokenGroupNames)) :
+                (await LoadClaims(_context, userId, name, update, tokenRoleNames, tokenGroupNames)).Claims;
 
             addNewClaims(identity, claims);
             return principal;
         }
 
-        private async Task<PermissionClaimsLoadResult> LoadClaims(Guid userId, string name, bool update, string[] tokenRoleNames, string[] tokenGroupNames)
+        /// <summary>
+        /// Static so that it can only use the context it is given: a cached load is shared by every request waiting on
+        /// it, so it must not touch the scoped services of the one that started it.
+        /// </summary>
+        private static async Task<PermissionClaimsLoadResult> LoadClaims(CiteContext db, Guid userId, string name, bool update, string[] tokenRoleNames, string[] tokenGroupNames)
         {
-            var user = await ValidateUser(userId, name, update);
+            var user = await ValidateUser(db, userId, name, update);
 
             // no row (and update off): nothing to grant, and nothing to keep, so the next request with update creates it
             if (user == null)
@@ -89,7 +96,7 @@ namespace Cite.Api.Services
                 return new PermissionClaimsLoadResult([], Cacheable: false);
             }
 
-            return new PermissionClaimsLoadResult((await GetPermissionClaims(userId, tokenRoleNames, tokenGroupNames)).ToList());
+            return new PermissionClaimsLoadResult((await GetPermissionClaims(db, userId, tokenRoleNames, tokenGroupNames)).ToList());
         }
 
         public async Task<ClaimsPrincipal> GetClaimsPrincipal(Guid userId, bool setAsCurrent)
@@ -110,7 +117,7 @@ namespace Cite.Api.Services
 
         public async Task<ClaimsPrincipal> RefreshClaims(Guid userId)
         {
-            _cache.Invalidate(userId);
+            await _cache.Invalidate(userId);
             return await GetClaimsPrincipal(userId, false);
         }
 
@@ -121,7 +128,7 @@ namespace Cite.Api.Services
         /// </summary>
         public async Task<ClaimsPrincipal> RefreshClaims(ClaimsPrincipal principal)
         {
-            _cache.Invalidate(principal.GetId());
+            await _cache.Invalidate(principal.GetId());
             var identity = (ClaimsIdentity)principal.Identity;
             var tokenClaims = identity.Claims.Where(x => !PermissionClaimTypes.Contains(x.Type));
             var refreshed = new ClaimsPrincipal(new ClaimsIdentity(tokenClaims, identity.AuthenticationType, identity.NameClaimType, identity.RoleClaimType));
@@ -147,9 +154,9 @@ namespace Cite.Api.Services
             _currentClaimsPrincipal = principal;
         }
 
-        private async Task<UserEntity> ValidateUser(Guid subClaim, string nameClaim, bool update)
+        private static async Task<UserEntity> ValidateUser(CiteContext db, Guid subClaim, string nameClaim, bool update)
         {
-            var user = await _context.Users
+            var user = await db.Users
                 .Where(u => u.Id == subClaim)
                 .SingleOrDefaultAsync();
 
@@ -164,20 +171,20 @@ namespace Cite.Api.Services
                         CreatedBy = subClaim
                     };
 
-                    _context.Users.Add(user);
+                    db.Users.Add(user);
                 }
                 else
                 {
                     if (nameClaim != null && user.Name != nameClaim)
                     {
                         user.Name = nameClaim;
-                        _context.Update(user);
+                        db.Update(user);
                     }
                 }
 
                 try
                 {
-                    await _context.SaveChangesAsync();
+                    await db.SaveChangesAsync();
                 }
                 catch (Exception) { }
             }
@@ -188,15 +195,15 @@ namespace Cite.Api.Services
         /// <param name="userId">The user whose memberships and system role are read.</param>
         /// <param name="tokenRoleNames">The token's realm roles, lower case; empty unless roles come from the identity provider.</param>
         /// <param name="tokenGroupNames">The token's groups, lower case; empty unless groups come from the identity provider.</param>
-        private async Task<IEnumerable<Claim>> GetPermissionClaims(Guid userId, string[] tokenRoleNames, string[] tokenGroupNames)
+        private static async Task<IEnumerable<Claim>> GetPermissionClaims(CiteContext db, Guid userId, string[] tokenRoleNames, string[] tokenGroupNames)
         {
             List<Claim> claims = new();
 
-            var roles = await _context.SystemRoles
+            var roles = await db.SystemRoles
                 .Where(x => tokenRoleNames.Contains(x.Name.ToLower()))
                 .ToListAsync();
 
-            var userRole = await _context.Users
+            var userRole = await db.Users
                 .Where(x => x.Id == userId)
                 .Select(x => x.Role)
                 .FirstOrDefaultAsync();
@@ -232,13 +239,13 @@ namespace Cite.Api.Services
                 }
             }
 
-            var groupIds = await _context.Groups
+            var groupIds = await db.Groups
                 .Where(x => x.Memberships.Any(y => y.UserId == userId) || tokenGroupNames.Contains(x.Name.ToLower()))
                 .Select(x => x.Id)
                 .ToListAsync();
 
             // Get Evaluation Permissions
-            var evaluationMemberships = await _context.EvaluationMemberships
+            var evaluationMemberships = await db.EvaluationMemberships
                 .Where(x => x.UserId == userId || (x.GroupId.HasValue && groupIds.Contains(x.GroupId.Value)))
                 .Include(x => x.Role)
                 .GroupBy(x => x.EvaluationId)
@@ -270,7 +277,7 @@ namespace Cite.Api.Services
             }
 
             // Get ScoringModel Permissions
-            var scoringModelMemberships = await _context.ScoringModelMemberships
+            var scoringModelMemberships = await db.ScoringModelMemberships
                 .Where(x => x.UserId == userId || (x.GroupId.HasValue && groupIds.Contains(x.GroupId.Value)))
                 .Include(x => x.Role)
                 .GroupBy(x => x.ScoringModelId)
@@ -302,7 +309,7 @@ namespace Cite.Api.Services
             }
 
             // Get Team Permissions
-            var teamMemberships = await _context.TeamMemberships
+            var teamMemberships = await db.TeamMemberships
                 .Where(x => x.UserId == userId)
                 .Include(x => x.Role)
                 .GroupBy(x => x.TeamId)
