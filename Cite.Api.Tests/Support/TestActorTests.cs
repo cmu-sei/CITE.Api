@@ -5,7 +5,8 @@
 // identity provider's roles and groups off, as TestConfiguration has them.
 
 using System.Security.Claims;
-using Microsoft.Extensions.Caching.Memory;
+using Crucible.Common.Authentication.Claims;
+using Microsoft.Extensions.DependencyInjection;
 using Cite.Api.Data.Enumerations;
 using Cite.Api.Infrastructure.Authorization;
 using Cite.Api.Infrastructure.Options;
@@ -220,7 +221,8 @@ public class TestActorTests(DatabaseFixture fixture) : DatabaseTestBase(fixture)
     private async Task<ClaimsPrincipal> ClaimsOf(TestActor actor)
     {
         await using var context = NewContext();
-        using var cache = new MemoryCache(new MemoryCacheOptions());
+        // caching is off by default, so the cache is never asked for a load
+        var cache = new ServiceCollection().AddPermissionClaimsCache().BuildServiceProvider().GetRequiredService<IPermissionClaimsCache>();
         var service = new UserClaimsService(context, cache, new ClaimsTransformationOptions());
         var principal = new ClaimsPrincipal(new ClaimsIdentity([new Claim("sub", actor.Id.ToString())], "Test"));
 
