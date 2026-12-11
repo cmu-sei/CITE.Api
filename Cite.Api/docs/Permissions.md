@@ -2,7 +2,7 @@ As of version 1.9.0, CITE transitioned to a new permissions model, allowing for 
 
 # Permissions
 
-Access to features of CITE are governed by sets of Permissions. Permissions can apply globally or on a per Collection/Exhibit basis. Examples of global Permissions are:
+Access to features of CITE are governed by sets of Permissions. Permissions can apply globally or on a per ScoringModel, Evaluation, or Team basis. Examples of global Permissions are:
 
 - CreateScoringModels - Allows creation of new ScoringModels
 - ViewEvaluations - Allows viewing all Evaluations and their Users and Groups
@@ -19,8 +19,8 @@ Permissions can be applied to Users by grouping them into Roles. There are two t
 - System Roles - Each User can have a System Role applied to them that gives global Permissions across all of CITE. The three default System Roles are:
 
   - Administrator - Has all Permissions within the system.
-  - Content Developer - Has the `CreateScoringModels` and `CreateEvaluations` Permissions. Users in this Role can create and manage their own ScoringModels and Evaluations, but not affect any global settings or other User's ScoringModels and Evaluations.
-  - Observer - Has the `ViewScoringModels` and `ViewEvaluations` Permissions.  Users in this role can view all ScoringModels and Evaluations, but cannot make any changes.
+  - Content Developer - Has the Create, View, Edit, and Manage Permissions for ScoringModels and Evaluations, plus `ExecuteEvaluations`, `ObserveEvaluations`, `ViewRoles`, and `ViewGroups`. These are global Permissions, so Users in this Role can create, view, edit, and manage any ScoringModel or Evaluation, and advance moves and observe teams in any Evaluation, not only their own. They can't change global settings.
+  - Observer - Has every View Permission, such as `ViewScoringModels` and `ViewEvaluations`. Users in this role can view all ScoringModels and Evaluations, but cannot make any changes.
 
   Custom System Roles can be created by Users with the `ManageRoles` Permission that include whatever Permissions are desired for that Role. This can be done in the Roles section of the Administration area.
 
