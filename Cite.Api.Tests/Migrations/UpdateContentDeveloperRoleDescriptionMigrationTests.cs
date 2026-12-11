@@ -15,8 +15,8 @@ namespace Cite.Api.Tests.Migrations;
 /// description, but only where the row still has the old seeded text.
 /// </summary>
 /// <remarks>
-/// Each test takes its own database back to the migration before, sets the description, then applies the
-/// migration again.
+/// Each test takes its own database to one side of the migration, sets the description, then crosses the
+/// migration.
 /// </remarks>
 public class UpdateContentDeveloperRoleDescriptionMigrationTests(DatabaseFixture fixture) : DatabaseTestBase(fixture)
 {
@@ -35,6 +35,18 @@ public class UpdateContentDeveloperRoleDescriptionMigrationTests(DatabaseFixture
         Assert.Equal("Our own wording", await Migrate("Our own wording"));
     }
 
+    [Fact]
+    public async Task Down_restores_the_old_seeded_description()
+    {
+        Assert.Equal(OldDescription, await Revert(NewDescription));
+    }
+
+    [Fact]
+    public async Task Down_keeps_a_description_an_administrator_changed()
+    {
+        Assert.Equal("Our own wording", await Revert("Our own wording"));
+    }
+
     /// <summary>The model's seed matches what the migration writes, so the next migration scaffolds no change.</summary>
     [Fact]
     public void The_seed_uses_the_new_description()
@@ -46,17 +58,26 @@ public class UpdateContentDeveloperRoleDescriptionMigrationTests(DatabaseFixture
     }
 
     /// <summary>Re-applies the migration over a Content Developer row holding <paramref name="description"/>.</summary>
-    private async Task<string> Migrate(string description)
+    private Task<string> Migrate(string description) => Run(description, revert: false);
+
+    /// <summary>Reverts the migration over a Content Developer row holding <paramref name="description"/>.</summary>
+    private Task<string> Revert(string description) => Run(description, revert: true);
+
+    /// <summary>
+    /// Takes the database to one side of the migration, sets the Content Developer description, crosses the
+    /// migration, and returns the description it ends with.
+    /// </summary>
+    private async Task<string> Run(string description, bool revert)
     {
         var migrations = Db.Database.GetMigrations().ToList();
         var target = migrations.Single(x => x.EndsWith("_UpdateContentDeveloperRoleDescription"));
         var before = migrations[migrations.IndexOf(target) - 1];
         var migrator = Db.GetService<IMigrator>();
 
-        await migrator.MigrateAsync(before, Ct);
+        await migrator.MigrateAsync(revert ? target : before, Ct);
         await Db.Database.ExecuteSqlAsync(
             $"UPDATE system_roles SET description = {description} WHERE id = {SystemRoleEntityDefaults.ContentDeveloperRoleId}", Ct);
-        await migrator.MigrateAsync(target, Ct);
+        await migrator.MigrateAsync(revert ? before : target, Ct);
 
         return await ReadBack(db => db.SystemRoles.AsNoTracking()
             .Where(x => x.Id == SystemRoleEntityDefaults.ContentDeveloperRoleId)
