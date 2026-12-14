@@ -6,7 +6,9 @@
 
 using System.Net;
 using System.Net.Http.Json;
+using Cite.Api.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Cite.Api.Tests.Support;
 
@@ -47,6 +49,23 @@ public class HttpHarnessTests(DatabaseFixture fixture, CiteAppFactory factory) :
 
         var users = await ReadAsync<List<IdOnly>>(response);
         Assert.Contains(Root.Id, users.Select(x => x.Id));
+    }
+
+    /// <summary>
+    /// <c>Program.Main</c>'s <c>InitializeDatabase</c> gets the host's own database while the host starts
+    /// (<see cref="CiteAppFactory"/>). Once it has started, a context resolved outside a request has no test
+    /// to belong to, and fails rather than reaching the host's database.
+    /// </summary>
+    [Fact]
+    public async Task A_context_resolved_outside_a_request_after_startup_fails()
+    {
+        await AssertStatus(HttpStatusCode.OK, await Client().GetAsync("/swagger/v1/swagger.json", Ct));
+        Assert.True(Factory.HasStarted);
+
+        using var scope = Factory.Services.CreateScope();
+
+        var thrown = Assert.Throws<InvalidOperationException>(() => scope.ServiceProvider.GetRequiredService<CiteContext>());
+        Assert.Contains("resolved outside a request", thrown.Message);
     }
 
     [Fact]
