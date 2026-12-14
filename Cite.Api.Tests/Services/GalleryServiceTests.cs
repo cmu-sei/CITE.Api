@@ -75,7 +75,7 @@ public class GalleryServiceTests(DatabaseFixture fixture) : DatabaseTestBase(fix
             new ClientOptions { GalleryApiUrl = GalleryApiUrl },
             new ClaimsPrincipalBuilder().Build(),
             context,
-            AuthorizationHarness.CreateFrameworkAuthorizationService(),
+            AuthorizationHarness.FrameworkAuthorizationService,
             _logger,
             new ResourceOwnerAuthorizationOptions { Authority = Authority, ClientId = "cite-admin", UserName = "cite-admin", Scope = "gallery" });
 
