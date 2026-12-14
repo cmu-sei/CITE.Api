@@ -15,7 +15,14 @@ namespace Cite.Api.Tests.Support;
 public static class AuthorizationHarness
 {
     /// <summary>The framework authorization service with the app's handlers registered.</summary>
-    public static IAuthorizationService CreateFrameworkAuthorizationService()
+    public static IAuthorizationService CreateFrameworkAuthorizationService() => FrameworkAuthorizationService.Value;
+
+    /// <summary>
+    /// One for the run, shared by every caller: the framework service and the handlers keep no state between
+    /// calls, and production registers the handlers as singletons too. Built once, so no service provider is
+    /// left undisposed per call.
+    /// </summary>
+    private static readonly Lazy<IAuthorizationService> FrameworkAuthorizationService = new(() =>
     {
         var services = new ServiceCollection();
         services.AddLogging();
@@ -26,7 +33,7 @@ public static class AuthorizationHarness
         services.AddSingleton<IAuthorizationHandler, TeamPermissionHandler>();
 
         return services.BuildServiceProvider().GetRequiredService<IAuthorizationService>();
-    }
+    });
 
     /// <summary>
     /// Runs a requirement through a handler directly and returns the resulting context.
