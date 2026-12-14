@@ -65,7 +65,7 @@ public class HttpHarnessTests(DatabaseFixture fixture, CiteAppFactory factory) :
         using var scope = Factory.Services.CreateScope();
 
         var thrown = Assert.Throws<InvalidOperationException>(() => scope.ServiceProvider.GetRequiredService<CiteContext>());
-        Assert.Contains("resolved outside a request", thrown.Message);
+        Assert.Contains(nameof(CiteContext), thrown.Message);
     }
 
     [Fact]

@@ -34,8 +34,9 @@ namespace Cite.Api.Tests.Support;
 /// <c>true</c> would drop that database first.
 /// </para>
 /// <para>
-/// Only three things are not the application's own: token validation (<see cref="TestAuthHandler"/>,
-/// installed under the Bearer name the hub asks for), the context registration (<c>AddTestDatabase</c>),
+/// Only three things are not the application's own: token validation (<see cref="TestAuthHandler"/>, the
+/// default scheme, which also replaces the handler of <c>Startup</c>'s Bearer scheme that the hub names),
+/// the context registration (<c>AddTestDatabase</c>),
 /// and the collaborators that leave the process: the <see cref="MainHub"/> context (<c>Hub&lt;MainHub&gt;()</c>),
 /// the Gallery and identity-provider calls (<c>OutboundHttp</c>, which answers the Gallery client and the
 /// resource-owner token requests in front of it), and the xAPI background sender. The base factory removes

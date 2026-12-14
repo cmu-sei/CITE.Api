@@ -1,6 +1,6 @@
 # Testing
 
-Cite.Api has an automated test suite in the `Cite.Api.Tests` project. This document says how the suite is built, how to run it, and what is specific to this API. The parts every Crucible API shares are described once, in the Crucible API test standard (`agent-docs/api-testing/` in the workspace: `README.md` for the harness, `CONVENTIONS.md` for how tests are written).
+Cite.Api has an automated test suite in the `Cite.Api.Tests` project. This document says how the suite is built, how to run it, and what is specific to this API. The harness the Crucible APIs share is the `Crucible.Common.Testing` package, described by its README; how tests are written is described once, in the Crucible API test standard (`agent-docs/api-testing/` in the workspace: `CONVENTIONS.md`, and `README.md` for the recorder rule and the isolation model).
 
 The suite is built on xUnit v3 and NSubstitute and runs against a real PostgreSQL instance started in a container. The app-neutral half of the harness is the `Crucible.Common.Testing` package from cmu-sei/crucible-common-dotnet, which the Crucible APIs reference instead of keeping copies. Most tests send an HTTP request to the application hosted in process, through the real routes, MVC filters, claims transformer, authorization handlers, mappings and a real database migrated by the real migrations, then assert on the response, on what changed in the database (read back through a fresh context) and on what was broadcast to the SignalR hub. Only collaborators that leave the process are replaced.
 
