@@ -68,7 +68,7 @@ public class SystemRoleEntityConfiguration : IEntityTypeConfiguration<SystemRole
                     SystemPermission.ViewRoles,
                     SystemPermission.ViewGroups
                 ],
-                Description = "Can create and manage their own Evaluations and Scoring Models."
+                Description = "Can create, view, edit, and manage all Evaluations and Scoring Models."
             },
             new SystemRoleEntity
             {
