@@ -375,7 +375,7 @@ public class MainHubTests(DatabaseFixture fixture) : DatabaseTestBase(fixture)
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddScoped(_ => NewContext());
-        services.AddSingleton(AuthorizationHarness.CreateFrameworkAuthorizationService());
+        services.AddSingleton(AuthorizationHarness.FrameworkAuthorizationService);
         services.AddSingleton<IHttpContextAccessor>(new HttpContextAccessor { HttpContext = new DefaultHttpContext { User = harness.User } });
         services.AddScoped<IIdentityResolver, IdentityResolver>();
         services.AddScoped<ICiteAuthorizationService, AuthorizationService>();
