@@ -159,7 +159,7 @@ public class PermissionHandlerTests
     [Fact]
     public async Task The_framework_service_runs_the_registered_handlers()
     {
-        var service = AuthorizationHarness.CreateFrameworkAuthorizationService();
+        var service = AuthorizationHarness.FrameworkAuthorizationService;
         var user = new ClaimsPrincipalBuilder().WithSystemPermissions(SystemPermission.ManageGroups).Build();
 
         var result = await service.AuthorizeAsync(user, null, [new SystemPermissionRequirement([SystemPermission.ManageGroups])]);

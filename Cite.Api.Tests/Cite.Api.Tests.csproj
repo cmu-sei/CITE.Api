@@ -18,26 +18,22 @@
   <ItemGroup>
     <Using Include="Xunit" />
     <Using Include="NSubstitute" />
-    <!-- The shared harness in Support/Shared (agent-docs/api-testing). -->
-    <Using Include="Crucible.Api.Testing" />
+    <Using Include="Crucible.Common.Testing" />
   </ItemGroup>
 
   <ItemGroup>
     <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <!-- The repository has no central package management, so the pinned versions of the test standard
-       (agent-docs/api-testing/test-packages.props) are written here. -->
+  <!-- The repository has no central package management, so the test packages' versions are written here.
+       The hosting, SignalR client and Testcontainers packages come through Crucible.Common.Testing. -->
   <ItemGroup>
     <PackageReference Include="xunit.v3" Version="4.0.4" />
     <PackageReference Include="coverlet.MTP" Version="10.1.1" />
     <PackageReference Include="NSubstitute" Version="6.2.0" />
-    <!-- Hosts the API in process over TestServer, so the tests drive the real Startup. -->
-    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.15" />
-    <PackageReference Include="Testcontainers.PostgreSql" Version="4.17.0" />
-    <!-- Not part of the standard's pins: the SignalR client, for one real connection to MainHub. Tied to the
-         ASP.NET Core version, like Mvc.Testing. -->
-    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.15" />
+    <!-- Hosts Cite.Api in process over TestServer, so the tests drive the real Startup, on a PostgreSQL
+         database per test; brings the SignalR client MainHub's real-connection test uses. -->
+    <PackageReference Include="Crucible.Common.Testing" Version="0.1.0" />
   </ItemGroup>
 
   <ItemGroup>

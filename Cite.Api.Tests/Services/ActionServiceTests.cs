@@ -81,6 +81,6 @@ public class ActionServiceTests(DatabaseFixture fixture) : DatabaseTestBase(fixt
     }
 
     private ActionService Service(Cite.Api.Data.CiteContext context, UserEntity user) =>
-        new(context, AuthorizationHarness.CreateFrameworkAuthorizationService(),
+        new(context, AuthorizationHarness.FrameworkAuthorizationService,
             new ClaimsPrincipalBuilder().WithUserId(user.Id).Build(), _xApi, new DatabaseOptions());
 }
