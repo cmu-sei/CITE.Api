@@ -17,7 +17,7 @@ internal static class TestConfiguration
     public static Dictionary<string, string> Values => new()
     {
         // The shipped Sqlite would select a provider the harness never tests; requests reach PostgreSQL
-        // through TestDatabaseScope, and the host's own InitializeDatabase migrates its throwaway clone.
+        // through AddTestDatabase, and the host's own InitializeDatabase migrates its throwaway clone.
         ["Database:Provider"] = "PostgreSQL",
 
         // The shipped true makes InitializeDatabase drop and recreate the host's database on every start.

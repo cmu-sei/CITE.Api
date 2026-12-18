@@ -31,14 +31,6 @@ public sealed class DatabaseFixture : IAsyncLifetime, ITestDatabaseSessionSource
         CreateServices = CiteContextFactory.CreateServices
     });
 
-    /// <summary>
-    /// The one database the host's own <c>Program.Main</c> migrates and seeds in <c>InitializeDatabase</c>.
-    /// Lazy, and blocking only inside <c>ConfigureWebHost</c>, which runs when the first test uses the host,
-    /// so tests that need no database still run without Docker. Never dropped: the container goes at the end.
-    /// </summary>
-    private static readonly Lazy<Task<ITestDatabaseSession<CiteContext>>> _host =
-        new(() => _database.BeginSessionAsync());
-
     /// <summary>Nothing to do here: the container starts on the first request for a session.</summary>
     public ValueTask InitializeAsync() => ValueTask.CompletedTask;
 
@@ -46,6 +38,11 @@ public sealed class DatabaseFixture : IAsyncLifetime, ITestDatabaseSessionSource
 
     public ValueTask DisposeAsync() => _database.DisposeAsync();
 
-    /// <summary>The host's throwaway database, cloned from the migrated template.</summary>
-    public static ITestDatabaseSession<CiteContext> HostDatabase() => _host.Value.GetAwaiter().GetResult();
+    /// <summary>
+    /// The host's throwaway database, cloned from the migrated template, which the host's own
+    /// <c>Program.Main</c> migrates and seeds in <c>InitializeDatabase</c>. Created on first call and
+    /// blocking, inside <c>ConfigureWebHost</c>, which runs when the first test uses the host, so tests that
+    /// need no database still run without Docker. Never dropped: the container goes at the end.
+    /// </summary>
+    public static ITestDatabaseSession<CiteContext> HostSession() => _database.HostSession();
 }

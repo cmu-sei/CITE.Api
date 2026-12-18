@@ -14,8 +14,14 @@ namespace Cite.Api.Tests.Support;
 /// <summary>The authorization stack wired as production wires it, for testing handlers directly.</summary>
 public static class AuthorizationHarness
 {
-    /// <summary>The framework authorization service with the app's handlers registered.</summary>
-    public static IAuthorizationService CreateFrameworkAuthorizationService()
+    /// <summary>
+    /// The framework authorization service with the app's handlers registered, built once and shared by every
+    /// caller: the framework service and the handlers keep no state between calls, and production registers the
+    /// handlers as singletons too.
+    /// </summary>
+    public static IAuthorizationService FrameworkAuthorizationService => SharedFrameworkAuthorizationService.Value;
+
+    private static readonly Lazy<IAuthorizationService> SharedFrameworkAuthorizationService = new(() =>
     {
         var services = new ServiceCollection();
         services.AddLogging();
@@ -26,7 +32,7 @@ public static class AuthorizationHarness
         services.AddSingleton<IAuthorizationHandler, TeamPermissionHandler>();
 
         return services.BuildServiceProvider().GetRequiredService<IAuthorizationService>();
-    }
+    });
 
     /// <summary>
     /// Runs a requirement through a handler directly and returns the resulting context.

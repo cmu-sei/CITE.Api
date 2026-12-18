@@ -2,7 +2,6 @@
 // Released under a MIT (SEI)-style license. See LICENSE.md in the project root for license information.
 
 using System.Net;
-using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.SignalR.Client;
 using Cite.Api.Data.Enumerations;
 using Cite.Api.Tests.Support;
@@ -63,29 +62,7 @@ public class MainHubConnectionTests(DatabaseFixture fixture, CiteAppFactory fact
         await AssertStatus(HttpStatusCode.Forbidden, await Client(actor).SendAsync(request, Ct));
     }
 
-    /// <summary>A WebSocket to the TestServer, carrying the headers every ApiTestBase client sends.</summary>
-    private HubConnection Connection(TestActor actor)
-    {
-        var session = Client().DefaultRequestHeaders.GetValues(TestDatabaseScope.HeaderName).Single();
-
-        return new HubConnectionBuilder()
-            .WithUrl($"http://localhost{HubPath}", options =>
-            {
-                options.Transports = HttpTransportType.WebSockets;
-                options.SkipNegotiation = true;
-                options.WebSocketFactory = async (context, ct) =>
-                {
-                    var client = Factory.Server.CreateWebSocketClient();
-                    client.ConfigureRequest = request =>
-                    {
-                        request.Headers[TestAuthHandler.UserHeader] = actor.Id.ToString();
-                        request.Headers[TestAuthHandler.NameHeader] = actor.Name;
-                        request.Headers[TestDatabaseScope.HeaderName] = session;
-                    };
-
-                    return await client.ConnectAsync(context.Uri, ct);
-                };
-            })
-            .Build();
-    }
+    /// <summary>A WebSocket to the TestServer as <paramref name="actor"/>, carrying this test's session.</summary>
+    private HubConnection Connection(TestActor actor) =>
+        HubConnectionFor(HubPath, (TestAuthHandler.UserHeader, actor.Id.ToString()), (TestAuthHandler.NameHeader, actor.Name));
 }

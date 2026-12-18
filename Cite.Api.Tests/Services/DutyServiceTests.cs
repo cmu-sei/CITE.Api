@@ -81,6 +81,6 @@ public class DutyServiceTests(DatabaseFixture fixture) : DatabaseTestBase(fixtur
     }
 
     private DutyService Service(Cite.Api.Data.CiteContext context, UserEntity user) =>
-        new(context, AuthorizationHarness.CreateFrameworkAuthorizationService(),
+        new(context, AuthorizationHarness.FrameworkAuthorizationService,
             new ClaimsPrincipalBuilder().WithUserId(user.Id).Build(), _xApi, new DatabaseOptions());
 }
