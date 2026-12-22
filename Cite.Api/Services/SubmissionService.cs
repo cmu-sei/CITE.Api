@@ -359,9 +359,7 @@ namespace Cite.Api.Services
                 await _context.EnsureUserOnTeamAsync(submission.UserId, submission.TeamId, ct);
             }
             var requestedSubmissionEntity = await CreateNewSubmission(_context, submission, ct);
-            // create and send xapi statement
-            var verb = new Uri("https://w3id.org/xapi/dod-isd/verbs/initiated");
-            await LogXApiAsync(verb, submission, null, ct);
+            await LogInitiatedXApiAsync([requestedSubmissionEntity], ct);
 
             return await GetAsync(requestedSubmissionEntity.Id, ct);
         }
@@ -1028,8 +1026,7 @@ namespace Cite.Api.Services
                     .Where(m => m.EvaluationId == submission.EvaluationId && m.MoveNumber == submission.MoveNumber)
                     .FirstOrDefaultAsync(ct)).ToMove();
 
-                var teamId = (await _context.TeamMemberships
-                    .SingleOrDefaultAsync(tu => tu.UserId == _user.GetId() && tu.Team.EvaluationId == submission.EvaluationId)).TeamId;
+                var teamId = await _context.GetXApiTeamIdAsync(_user.GetId(), submission.EvaluationId, submission.TeamId, ct);
 
                 var evaluation = await _context.Evaluations.Where(e => e.Id == submission.EvaluationId).FirstAsync();
 
@@ -1107,6 +1104,23 @@ namespace Cite.Api.Services
             return false;
         }
 
+        /// <summary>
+        /// Logs each new submission as initiated by the current user. The submissions created with a move, team
+        /// or membership are logged only once all of them are saved, so that a statement that fails does not
+        /// keep the rest from being created.
+        /// </summary>
+        private async Task LogInitiatedXApiAsync(IEnumerable<SubmissionEntity> submissions, CancellationToken ct)
+        {
+            if (!_xApiService.IsConfigured())
+                return;
+
+            var verb = new Uri("https://w3id.org/xapi/dod-isd/verbs/initiated");
+            foreach (var submission in submissions)
+            {
+                await LogXApiAsync(verb, submission.ToSubmission(), null, ct);
+            }
+        }
+
         private static string GetSubmissionActivityName(Submission submission, Move move)
         {
             var scope = submission.UserId.HasValue
@@ -1126,6 +1140,7 @@ namespace Cite.Api.Services
             var scoringModel = await citeContext.ScoringModels.AsNoTracking().FirstOrDefaultAsync(m => m.Id == evaluation.ScoringModelId, ct);
             var teams = await citeContext.Teams.AsNoTracking().Where(m => m.EvaluationId == evaluation.Id).ToListAsync(ct);
             var teamMemberships = await citeContext.TeamMemberships.AsNoTracking().Where(m => m.Team.EvaluationId == evaluation.Id).ToListAsync(ct);
+            var createdSubmissions = new List<SubmissionEntity>();
             var officialSubmission = new Submission()
             {
                 Id = Guid.NewGuid(),
@@ -1136,7 +1151,7 @@ namespace Cite.Api.Services
                 MoveNumber = move.MoveNumber,
                 Status = Data.Enumerations.ItemStatus.Active
             };
-            await CreateNewSubmission(citeContext, officialSubmission, ct);
+            createdSubmissions.Add(await CreateNewSubmission(citeContext, officialSubmission, ct));
             foreach (var team in teams)
             {
                 var teamSubmission = new Submission()
@@ -1149,7 +1164,7 @@ namespace Cite.Api.Services
                     MoveNumber = move.MoveNumber,
                     Status = Data.Enumerations.ItemStatus.Active
                 };
-                await CreateNewSubmission(citeContext, teamSubmission, ct);
+                createdSubmissions.Add(await CreateNewSubmission(citeContext, teamSubmission, ct));
             }
             foreach (var teamMembership in teamMemberships)
             {
@@ -1163,14 +1178,16 @@ namespace Cite.Api.Services
                     MoveNumber = move.MoveNumber,
                     Status = Data.Enumerations.ItemStatus.Active
                 };
-                await CreateNewSubmission(citeContext, userSubmission, ct);
+                createdSubmissions.Add(await CreateNewSubmission(citeContext, userSubmission, ct));
             }
+            await LogInitiatedXApiAsync(createdSubmissions, ct);
         }
 
         public async Task CreateTeamSubmissions(TeamEntity team, CiteContext citeContext, CancellationToken ct)
         {
             var evaluation = await citeContext.Evaluations.AsNoTracking().Include(m => m.Moves).FirstOrDefaultAsync(m => m.Id == team.EvaluationId, ct);
             var scoringModel = await citeContext.ScoringModels.AsNoTracking().FirstOrDefaultAsync(m => m.Id == evaluation.ScoringModelId, ct);
+            var createdSubmissions = new List<SubmissionEntity>();
             foreach (var move in evaluation.Moves)
             {
                 var submission = new Submission()
@@ -1183,8 +1200,9 @@ namespace Cite.Api.Services
                     MoveNumber = move.MoveNumber,
                     Status = Data.Enumerations.ItemStatus.Active
                 };
-                await CreateNewSubmission(citeContext, submission, ct);
+                createdSubmissions.Add(await CreateNewSubmission(citeContext, submission, ct));
             }
+            await LogInitiatedXApiAsync(createdSubmissions, ct);
         }
 
         public async Task CreateUserSubmissions(TeamMembershipEntity teamMembership, CiteContext citeContext, CancellationToken ct)
@@ -1192,6 +1210,7 @@ namespace Cite.Api.Services
             var evaluation = await citeContext.Teams.AsNoTracking().Where(m => m.Id == teamMembership.TeamId).Select(m => m.Evaluation).FirstOrDefaultAsync(ct);
             var scoringModel = await citeContext.ScoringModels.AsNoTracking().FirstOrDefaultAsync(m => m.Id == evaluation.ScoringModelId, ct);
             var moves = await citeContext.Moves.AsNoTracking().Where(m => m.EvaluationId == evaluation.Id).ToListAsync(ct);
+            var createdSubmissions = new List<SubmissionEntity>();
             foreach (var move in moves)
             {
                 var submission = new Submission()
@@ -1204,8 +1223,9 @@ namespace Cite.Api.Services
                     MoveNumber = move.MoveNumber,
                     Status = Data.Enumerations.ItemStatus.Active
                 };
-                await CreateNewSubmission(citeContext, submission, ct);
+                createdSubmissions.Add(await CreateNewSubmission(citeContext, submission, ct));
             }
+            await LogInitiatedXApiAsync(createdSubmissions, ct);
         }
 
     }

@@ -294,10 +294,7 @@ namespace Cite.Api.Services
 
             var verb = new Uri("http://id.tincanapi.com/verb/viewed");
 
-            var teamUser = await _context.TeamUsers
-                .Include(tu => tu.Team)
-                .SingleOrDefaultAsync(tu => tu.UserId == _user.GetId() && tu.Team.EvaluationId == evaluationId, ct);
-            var teamId = teamUser?.TeamId ?? Guid.Empty;
+            var teamId = await _context.GetXApiTeamIdAsync(_user.GetId(), evaluationId, null, ct);
 
             var activity = new Dictionary<String,String>();
             activity.Add("id", evaluation.Id.ToString());
@@ -342,10 +339,7 @@ namespace Cite.Api.Services
 
             var verb = new Uri("http://id.tincanapi.com/verb/viewed");
 
-            var teamUser = await _context.TeamUsers
-                .Include(tu => tu.Team)
-                .SingleOrDefaultAsync(tu => tu.UserId == _user.GetId() && tu.Team.EvaluationId == evaluationId, ct);
-            var teamId = teamUser?.TeamId ?? Guid.Empty;
+            var teamId = await _context.GetXApiTeamIdAsync(_user.GetId(), evaluationId, null, ct);
 
             var activity = new Dictionary<String,String>();
             activity.Add("id", evaluation.Id.ToString());
