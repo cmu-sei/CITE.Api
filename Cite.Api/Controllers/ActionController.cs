@@ -80,7 +80,7 @@ namespace Cite.Api.Controllers
         /// <remarks>
         /// Returns a list of the Actions.
         /// <para />
-        /// Accessible to a Content Developer
+        /// Requires the ViewEvaluations permission, or ViewEvaluation on the Evaluation
         /// </remarks>
         /// <returns></returns>
         [HttpGet("evaluations/{evaluationId}/moves/{moveNumber}/actions")]
@@ -151,7 +151,7 @@ namespace Cite.Api.Controllers
         /// <remarks>
         /// Creates a new Action with the attributes specified
         /// <para />
-        /// Accessible only to a SuperUser or an Administrator
+        /// Requires the EditEvaluations permission, EditEvaluation on the Evaluation, or SubmitTeamScore on the Team
         /// </remarks>
         /// <param name="action">The data to create the Action with</param>
         /// <param name="ct"></param>
@@ -175,7 +175,7 @@ namespace Cite.Api.Controllers
         /// <remarks>
         /// Updates an Action with the attributes specified
         /// <para />
-        /// Accessible only to a SuperUser or a User on an Admin Team within the specified Action
+        /// Requires the EditEvaluations permission, EditEvaluation on the Evaluation, or ManageTeam on the Team
         /// </remarks>
         /// <param name="id">The Id of the Action to update</param>
         /// <param name="action">The updated Action values</param>
@@ -241,7 +241,7 @@ namespace Cite.Api.Controllers
         /// <remarks>
         /// Deletes an Action with the specified id
         /// <para />
-        /// Accessible only to a SuperUser or a User on an Admin Team within the specified Action
+        /// Requires the EditEvaluations permission, EditEvaluation on the Evaluation, or ManageTeam on the Team
         /// </remarks>
         /// <param name="id">The id of the Action to delete</param>
         /// <param name="ct"></param>

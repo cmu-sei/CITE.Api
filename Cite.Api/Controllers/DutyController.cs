@@ -102,7 +102,7 @@ namespace Cite.Api.Controllers
         /// <remarks>
         /// Creates a new Duty with the attributes specified
         /// <para />
-        /// Accessible only to a SuperUser or an Administrator
+        /// Requires the EditEvaluations permission, EditEvaluation on the Evaluation, or SubmitTeamScore on the Team
         /// </remarks>
         /// <param name="duty">The data to create the Duty with</param>
         /// <param name="ct"></param>
@@ -126,7 +126,7 @@ namespace Cite.Api.Controllers
         /// <remarks>
         /// Updates a Duty with the attributes specified
         /// <para />
-        /// Accessible only to a SuperUser or a User on an Admin Team within the specified Duty
+        /// Requires the EditEvaluations permission, EditEvaluation on the Evaluation, or ManageTeam on the Team
         /// </remarks>
         /// <param name="id">The Id of the Duty to update</param>
         /// <param name="duty">The updated Duty values</param>
@@ -194,7 +194,7 @@ namespace Cite.Api.Controllers
         /// <remarks>
         /// Deletes a Duty with the specified id
         /// <para />
-        /// Accessible only to a SuperUser or a User on an Admin Team within the specified Duty
+        /// Requires the EditEvaluations permission, EditEvaluation on the Evaluation, or ManageTeam on the Team
         /// </remarks>
         /// <param name="id">The id of the Duty to delete</param>
         /// <param name="ct"></param>

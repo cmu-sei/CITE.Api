@@ -76,7 +76,7 @@ namespace Cite.Api.Controllers
         /// <remarks>
         /// Creates a new Move with the attributes specified
         /// <para />
-        /// Accessible only to a ContentDeveloper or an Administrator
+        /// Requires the EditEvaluations permission, or EditEvaluation on the Evaluation
         /// </remarks>
         /// <param name="move">The data used to create the Move</param>
         /// <param name="ct"></param>
@@ -100,7 +100,7 @@ namespace Cite.Api.Controllers
         /// Updates a Move with the attributes specified.
         /// The ID from the route MUST MATCH the ID contained in the move parameter
         /// <para />
-        /// Accessible only to a ContentDeveloper or an Administrator
+        /// Requires the EditEvaluations permission, or EditEvaluation on the Evaluation
         /// </remarks>
         /// <param name="id">The Id of the Move to update</param>
         /// <param name="move">The updated Move values</param>
@@ -123,7 +123,7 @@ namespace Cite.Api.Controllers
         /// <remarks>
         /// Deletes a  Move with the specified id
         /// <para />
-        /// Accessible only to a ContentDeveloper or an Administrator
+        /// Requires the EditEvaluations permission, or EditEvaluation on the Evaluation
         /// </remarks>
         /// <param name="id">The id of the Move to delete</param>
         /// <param name="ct"></param>

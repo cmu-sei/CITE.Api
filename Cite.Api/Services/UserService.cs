@@ -23,7 +23,7 @@ namespace Cite.Api.Services
     public interface IUserService
     {
         Task<IEnumerable<User>> GetAsync(CancellationToken ct);
-        Task<IEnumerable<UserIdentity>> GetByEvaluationAsync(Guid evaluationId, bool hasSystemPermission, CancellationToken ct);
+        Task<IEnumerable<UserIdentity>> GetByEvaluationAsync(Guid evaluationId, bool canViewEvaluation, CancellationToken ct);
         Task<User> GetAsync(Guid id, CancellationToken ct);
         Task<User> CreateAsync(User user, CancellationToken ct);
         Task<User> UpdateAsync(Guid id, User user, CancellationToken ct);
@@ -54,7 +54,7 @@ namespace Cite.Api.Services
             return items.Select(x => x.ToUser()).ToList();
         }
 
-        public async Task<IEnumerable<UserIdentity>> GetByEvaluationAsync(Guid evaluationId, bool hasSystemPermission, CancellationToken ct)
+        public async Task<IEnumerable<UserIdentity>> GetByEvaluationAsync(Guid evaluationId, bool canViewEvaluation, CancellationToken ct)
         {
             var items = await _context.TeamMemberships
                 .Where(em => em.Team.EvaluationId == evaluationId)
@@ -65,7 +65,7 @@ namespace Cite.Api.Services
                 })
                 .ToArrayAsync(ct);
             var userId = _user.GetId();
-            if (!hasSystemPermission && !items.Any(m => m.Id == userId))
+            if (!canViewEvaluation && !items.Any(m => m.Id == userId))
                 throw new ForbiddenException();
 
             return items;
@@ -122,6 +122,9 @@ namespace Cite.Api.Services
             if (userToDelete == null)
                 throw new EntityNotFoundException<User>();
 
+            // these don't go with the user on their own, and would keep the user from being deleted
+            _context.EvaluationMemberships.RemoveRange(await _context.EvaluationMemberships.Where(x => x.UserId == id).ToListAsync(ct));
+            _context.ScoringModelMemberships.RemoveRange(await _context.ScoringModelMemberships.Where(x => x.UserId == id).ToListAsync(ct));
             _context.Users.Remove(userToDelete);
             await _context.SaveChangesAsync(ct);
             _logger.LogWarning($"User {userToDelete.Name} ({userToDelete.Id}) deleted by {_user.GetId()}");
@@ -135,4 +138,4 @@ public class UserIdentity
 {
     public Guid Id { get; set; }
     public string Name { get; set; }
-}
+}

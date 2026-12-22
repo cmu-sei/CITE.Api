@@ -81,7 +81,7 @@ namespace Cite.Api.Controllers
         /// <remarks>
         /// Returns the Team with the id specified
         /// <para />
-        /// Accessible to a SuperUser or a User that is a member of a Team within the specified Team
+        /// Accessible to a member of the Team and to anyone who can view or observe its Evaluation
         /// </remarks>
         /// <param name="id">The id of the Team</param>
         /// <param name="ct"></param>
@@ -91,7 +91,8 @@ namespace Cite.Api.Controllers
         [SwaggerOperation(OperationId = "getTeam")]
         public async Task<IActionResult> Get(Guid id, CancellationToken ct)
         {
-            if (!await _authorizationService.AuthorizeAsync<Team>(id, [SystemPermission.ViewEvaluations, SystemPermission.ObserveEvaluations], [TeamPermission.ViewTeam], ct))
+            if (!await _authorizationService.AuthorizeAsync<Team>(id, [SystemPermission.ViewEvaluations, SystemPermission.ObserveEvaluations], [EvaluationPermission.ViewEvaluation, EvaluationPermission.ObserveEvaluation], ct) &&
+                !await _authorizationService.AuthorizeAsync<Team>(id, [], [TeamPermission.ViewTeam], ct))
                 throw new ForbiddenException();
 
             var team = await _teamService.GetAsync(id, ct);
@@ -107,7 +108,7 @@ namespace Cite.Api.Controllers
         /// <remarks>
         /// Creates a new Team with the attributes specified
         /// <para />
-        /// Accessible only to a SuperUser or an Administrator
+        /// Requires the EditEvaluations permission, or EditEvaluation on the Evaluation
         /// </remarks>
         /// <param name="team">The data to create the Team with</param>
         /// <param name="ct"></param>
@@ -129,7 +130,7 @@ namespace Cite.Api.Controllers
         /// <remarks>
         /// Updates a Team with the attributes specified
         /// <para />
-        /// Accessible only to a SuperUser or a User on an Admin Team within the specified Team
+        /// Requires the EditEvaluations permission, or EditEvaluation on the Evaluation
         /// </remarks>
         /// <param name="id">The Id of the Exericse to update</param>
         /// <param name="team">The updated Team values</param>
@@ -152,7 +153,7 @@ namespace Cite.Api.Controllers
         /// <remarks>
         /// Deletes a Team with the specified id
         /// <para />
-        /// Accessible only to a SuperUser or a User on an Admin Team within the specified Team
+        /// Requires the EditEvaluations permission, or EditEvaluation on the Evaluation
         /// </remarks>
         /// <param name="id">The id of the Team to delete</param>
         /// <param name="ct"></param>

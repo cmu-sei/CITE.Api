@@ -1,7 +1,7 @@
 // Copyright 2026 Carnegie Mellon University. All Rights Reserved.
 // Released under a MIT (SEI)-style license. See LICENSE.md in the project root for license information.
 
-// cite.api: api/users needs ViewUsers or ViewEvaluations, so an actor with neither is answered 403 by
+// cite.api: api/users needs ViewUsers, ViewEvaluations or a Create permission, so an actor with none is answered 403 by
 // UserController; the concurrency probes create a system role, whose name is uniquely indexed.
 
 using System.Net;

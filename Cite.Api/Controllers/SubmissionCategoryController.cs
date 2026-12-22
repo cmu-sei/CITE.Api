@@ -98,7 +98,7 @@ namespace Cite.Api.Controllers
         /// <remarks>
         /// Creates a new SubmissionCategory with the attributes specified
         /// <para />
-        /// Accessible only to a ContentDeveloper or an Administrator
+        /// Requires the EditEvaluations permission, or EditEvaluation on the Evaluation
         /// </remarks>
         /// <param name="submissionCategory">The data used to create the SubmissionCategory</param>
         /// <param name="ct"></param>
@@ -121,7 +121,7 @@ namespace Cite.Api.Controllers
         /// Updates a SubmissionCategory with the attributes specified.
         /// The ID from the route MUST MATCH the ID contained in the submissionCategory parameter
         /// <para />
-        /// Accessible only to a ContentDeveloper or an Administrator
+        /// Requires the EditEvaluations permission, or EditEvaluation on the Evaluation
         /// </remarks>
         /// <param name="id">The Id of the SubmissionCategory to update</param>
         /// <param name="submissionCategory">The updated SubmissionCategory values</param>
@@ -144,7 +144,7 @@ namespace Cite.Api.Controllers
         /// <remarks>
         /// Deletes a  SubmissionCategory with the specified id
         /// <para />
-        /// Accessible only to a ContentDeveloper or an Administrator
+        /// Requires the EditEvaluations permission, or EditEvaluation on the Evaluation
         /// </remarks>
         /// <param name="id">The id of the SubmissionCategory to delete</param>
         /// <param name="ct"></param>

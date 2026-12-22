@@ -97,7 +97,7 @@ namespace Cite.Api.Controllers
         /// <remarks>
         /// Creates a new ScoringModel with the attributes specified, and the categories and options sent with it as new rows of it
         /// <para />
-        /// Accessible only to a ContentDeveloper or an Administrator
+        /// Requires the CreateScoringModels permission
         /// </remarks>
         /// <param name="scoringModel">The data used to create the ScoringModel</param>
         /// <param name="ct"></param>
@@ -121,7 +121,7 @@ namespace Cite.Api.Controllers
         /// <remarks>
         /// Creates a new ScoringModel from the specified existing ScoringModel
         /// <para />
-        /// Accessible only to a ContentDeveloper or an Administrator
+        /// Requires the CreateScoringModels permission, and either the ViewScoringModels permission or ViewScoringModel on the ScoringModel
         /// </remarks>
         /// <param name="id">The ID of the ScoringModel to be copied</param>
         /// <param name="ct"></param>
@@ -147,7 +147,7 @@ namespace Cite.Api.Controllers
         /// Updates a ScoringModel with the attributes specified.
         /// The ID from the route MUST MATCH the ID contained in the scoringModel parameter
         /// <para />
-        /// Accessible only to a ContentDeveloper or an Administrator
+        /// Requires the EditScoringModels permission, or EditScoringModel on the ScoringModel
         /// </remarks>
         /// <param name="id">The Id of the ScoringModel to update</param>
         /// <param name="scoringModel">The updated ScoringModel values</param>
@@ -172,7 +172,7 @@ namespace Cite.Api.Controllers
         /// <remarks>
         /// Deletes a  ScoringModel with the specified id
         /// <para />
-        /// Accessible only to a ContentDeveloper or an Administrator
+        /// Requires the ManageScoringModels permission, or ManageScoringModel on the ScoringModel
         /// </remarks>
         /// <param name="id">The id of the ScoringModel to delete</param>
         /// <param name="ct"></param>

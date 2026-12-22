@@ -156,7 +156,7 @@ namespace Cite.Api.Controllers
         /// <remarks>
         /// Creates a new Submission with the attributes specified
         /// <para />
-        /// Accessible only to a ContentDeveloper or an Administrator
+        /// Requires the ManageEvaluations permission, or ManageEvaluation on the Evaluation
         /// </remarks>
         /// <param name="submission">The data used to create the Submission</param>
         /// <param name="ct"></param>
@@ -202,7 +202,7 @@ namespace Cite.Api.Controllers
         /// <remarks>
         /// Deletes a  Submission with the specified id
         /// <para />
-        /// Accessible only to a ContentDeveloper or an Administrator
+        /// Requires the ManageEvaluations permission, or ManageEvaluation on the Evaluation
         /// </remarks>
         /// <param name="id">The id of the Submission to delete</param>
         /// <param name="ct"></param>

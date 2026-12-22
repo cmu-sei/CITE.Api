@@ -72,7 +72,7 @@ namespace Cite.Api.Controllers
         /// <remarks>
         /// Creates a new TeamType with the attributes specified
         /// <para />
-        /// Accessible only to a ContentDeveloper or an Administrator
+        /// Requires the ManageTeamTypes permission
         /// </remarks>
         /// <param name="teamType">The data used to create the TeamType</param>
         /// <param name="ct"></param>
@@ -95,7 +95,7 @@ namespace Cite.Api.Controllers
         /// Updates a TeamType with the attributes specified.
         /// The ID from the route MUST MATCH the ID contained in the teamType parameter
         /// <para />
-        /// Accessible only to a ContentDeveloper or an Administrator
+        /// Requires the ManageTeamTypes permission
         /// </remarks>
         /// <param name="id">The Id of the TeamType to update</param>
         /// <param name="teamType">The updated TeamType values</param>
@@ -118,7 +118,7 @@ namespace Cite.Api.Controllers
         /// <remarks>
         /// Deletes a  TeamType with the specified id
         /// <para />
-        /// Accessible only to a ContentDeveloper or an Administrator
+        /// Requires the ManageTeamTypes permission
         /// </remarks>
         /// <param name="id">The id of the TeamType to delete</param>
         /// <param name="ct"></param>

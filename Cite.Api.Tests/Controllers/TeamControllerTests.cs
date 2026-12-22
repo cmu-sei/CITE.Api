@@ -180,14 +180,17 @@ public class TeamControllerTests(DatabaseFixture fixture, CiteAppFactory factory
         await AssertApiError(HttpStatusCode.Forbidden, await Client(actor).GetAsync($"api/teams/{graph.Team.Id}", Ct));
     }
 
-    /// <summary>ViewEvaluation on the team's evaluation does not reach the team.</summary>
-    [Fact]
-    public async Task Get_is_forbidden_for_a_caller_holding_only_ViewEvaluation_on_its_evaluation()
+    /// <summary>The evaluation's team list needs the same permissions on the evaluation.</summary>
+    [Theory]
+    [InlineData(EvaluationPermission.ViewEvaluation, HttpStatusCode.OK)]
+    [InlineData(EvaluationPermission.ObserveEvaluation, HttpStatusCode.OK)]
+    [InlineData(EvaluationPermission.ParticipateInEvaluation, HttpStatusCode.Forbidden)]
+    public async Task Get_answers_a_caller_who_can_view_or_observe_its_evaluation(EvaluationPermission permission, HttpStatusCode expected)
     {
         var graph = await Seed();
-        var actor = await Actor().OnEvaluation(graph.Evaluation.Id, permissions: [EvaluationPermission.ViewEvaluation]).SeedAsync();
+        var actor = await Actor().OnEvaluation(graph.Evaluation.Id, permissions: [permission]).SeedAsync();
 
-        await AssertStatus(HttpStatusCode.Forbidden, await Client(actor).GetAsync($"api/teams/{graph.Team.Id}", Ct));
+        await AssertStatus(expected, await Client(actor).GetAsync($"api/teams/{graph.Team.Id}", Ct));
     }
 
     [Fact]
