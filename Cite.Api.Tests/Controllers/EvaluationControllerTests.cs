@@ -909,9 +909,11 @@ public class EvaluationControllerTests(DatabaseFixture fixture, CiteAppFactory f
             Upload(System.Text.Encoding.UTF8.GetBytes(json.ToJsonString())), Ct));
 
         Assert.NotEqual(graph.ScoringModel.Id, imported.ScoringModelId);
-        Assert.Equal(before, await Counts());
+        // the file's own scoring model, and the evaluation's copy of it
+        Assert.Equal((before.Users, before.Submissions, before.ScoringModels + 2), await Counts());
 
-        Task<(int, int)> Counts() => ReadBack(async db => (await db.Users.CountAsync(Ct), await db.Submissions.CountAsync(x => x.MoveNumber == 5, Ct)));
+        Task<(int Users, int Submissions, int ScoringModels)> Counts() => ReadBack(async db => (
+            await db.Users.CountAsync(Ct), await db.Submissions.CountAsync(x => x.MoveNumber == 5, Ct), await db.ScoringModels.CountAsync(Ct)));
     }
 
     /// <summary>A file's new scoring model is refused the embedded URL a save would be.</summary>
