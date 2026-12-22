@@ -5,6 +5,7 @@ using Cite.Api.Data.Models;
 using Cite.Api.Infrastructure.Options;
 using Cite.Api.Services;
 using Cite.Api.Tests.Support;
+using Microsoft.EntityFrameworkCore;
 
 namespace Cite.Api.Tests.Services;
 
@@ -17,6 +18,7 @@ public class ActionServiceTests(DatabaseFixture fixture) : DatabaseTestBase(fixt
 {
     private readonly IXApiService _xApi = Substitute.For<IXApiService>();
     private List<Dictionary<string, string>> _grouping;
+    private Guid? _teamId;
 
     /// <summary>
     /// The statement's move grouping is the action's own evaluation's current move, not another evaluation's
@@ -31,7 +33,7 @@ public class ActionServiceTests(DatabaseFixture fixture) : DatabaseTestBase(fixt
         graph.Evaluation.CurrentMoveNumber = 3;
         await Seed(TestData.Move(graph.Evaluation.Id, 3, "This Evaluation's Move"));
         var (user, action) = await SeedAction(graph);
-        CaptureGrouping();
+        CaptureStatement();
 
         await using var context = NewContext();
         await Service(context, user).SetIsCheckedAsync(action.Id, true, Ct);
@@ -53,7 +55,7 @@ public class ActionServiceTests(DatabaseFixture fixture) : DatabaseTestBase(fixt
         var graph = await TestScenario.SeedEvaluationAsync(Db, Ct);
         graph.Evaluation.CurrentMoveNumber = 3;
         var (user, action) = await SeedAction(graph);
-        CaptureGrouping();
+        CaptureStatement();
 
         await using var context = NewContext();
         await Service(context, user).SetIsCheckedAsync(action.Id, true, Ct);
@@ -64,6 +66,50 @@ public class ActionServiceTests(DatabaseFixture fixture) : DatabaseTestBase(fixt
         Assert.Equal("", grouping["description"]);
     }
 
+    /// <summary>
+    /// A caller on none of the evaluation's teams, such as an administrator, gets the change and a statement
+    /// that names no team.
+    /// </summary>
+    [Fact]
+    public async Task SetIsCheckedAsync_by_a_caller_without_a_team_names_no_team()
+    {
+        var other = await TestScenario.SeedEvaluationAsync(Db, Ct, "Other");
+        var graph = await TestScenario.SeedEvaluationAsync(Db, Ct);
+        var caller = TestData.User(name: "Admin");
+        var action = TestData.Action(graph.Evaluation.Id, graph.Team.Id);
+        await Seed(caller, TestData.TeamMembership(other.Team.Id, caller.Id), action);
+        CaptureStatement();
+
+        await using var context = NewContext();
+        await Service(context, caller).SetIsCheckedAsync(action.Id, true, Ct);
+
+        Assert.Equal(Guid.Empty, _teamId);
+        await using var verify = NewContext();
+        Assert.True((await verify.Actions.SingleAsync(a => a.Id == action.Id, Ct)).IsChecked);
+    }
+
+    /// <summary>A caller on several of the evaluation's teams is logged under the one that owns the action.</summary>
+    [Fact]
+    public async Task SetIsCheckedAsync_by_a_caller_on_several_teams_names_the_actions_team()
+    {
+        var graph = await TestScenario.SeedEvaluationAsync(Db, Ct);
+        var teams = Enumerable.Range(0, 3).Select(i => TestData.Team(graph.Evaluation.Id, graph.TeamType.Id, $"Team {i}")).ToList();
+        await Seed([.. teams]);
+        var caller = TestData.User(name: "Caller");
+        await Seed([caller, .. teams.Select(t => TestData.TeamMembership(t.Id, caller.Id))]);
+        CaptureStatement();
+
+        foreach (var team in teams)
+        {
+            var action = TestData.Action(graph.Evaluation.Id, team.Id);
+            await Seed(action);
+            await using var context = NewContext();
+            await Service(context, caller).SetIsCheckedAsync(action.Id, true, Ct);
+
+            Assert.Equal(team.Id, _teamId);
+        }
+    }
+
     private async Task<(UserEntity User, ActionEntity Action)> SeedAction(EvaluationGraph graph)
     {
         var user = TestData.User();
@@ -72,12 +118,12 @@ public class ActionServiceTests(DatabaseFixture fixture) : DatabaseTestBase(fixt
         return (user, action);
     }
 
-    private void CaptureGrouping()
+    private void CaptureStatement()
     {
         _xApi.IsConfigured().Returns(true);
         _xApi.CreateAsync(Arg.Any<Uri>(), Arg.Any<Dictionary<string, string>>(), Arg.Any<Dictionary<string, string>>(),
             Arg.Any<Dictionary<string, string>>(), Arg.Do<List<Dictionary<string, string>>>(x => _grouping = x),
-            Arg.Any<Dictionary<string, string>>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
+            Arg.Any<Dictionary<string, string>>(), Arg.Do<Guid>(x => _teamId = x), Arg.Any<CancellationToken>()).Returns(true);
     }
 
     private ActionService Service(Cite.Api.Data.CiteContext context, UserEntity user) =>

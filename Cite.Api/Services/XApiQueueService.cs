@@ -7,6 +7,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Cite.Api.Data;
 using Cite.Api.Data.Models;
@@ -29,13 +30,16 @@ namespace Cite.Api.Services
     public class XApiQueueService : IXApiQueueService
     {
         private readonly CiteContext _context;
+        private readonly IServiceScopeFactory _scopeFactory;
         private readonly ILogger<XApiQueueService> _logger;
 
         public XApiQueueService(
             CiteContext context,
+            IServiceScopeFactory scopeFactory,
             ILogger<XApiQueueService> logger)
         {
             _context = context;
+            _scopeFactory = scopeFactory;
             _logger = logger;
         }
 
@@ -45,8 +49,12 @@ namespace Cite.Api.Services
             statement.Status = XApiQueueStatus.Pending;
             statement.RetryCount = 0;
 
-            _context.XApiQueuedStatements.Add(statement);
-            await _context.SaveChangesAsync(ct);
+            // a context of its own: the request's can be tracking thousands of entities, which every save
+            // scans, and a statement that fails to save must not stay in it for the next save to retry
+            using var scope = _scopeFactory.CreateScope();
+            var context = scope.ServiceProvider.GetRequiredService<CiteContext>();
+            context.XApiQueuedStatements.Add(statement);
+            await context.SaveChangesAsync(ct);
 
             _logger.LogDebug("Enqueued xAPI statement {StatementId} for verb {Verb}", statement.Id, statement.Verb);
         }

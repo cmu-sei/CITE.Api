@@ -2,11 +2,13 @@
 // Released under a MIT (SEI)-style license. See LICENSE.md in the project root for license information.
 
 using Cite.Api.Infrastructure.Mappings;
+using Cite.Api.Data.Enumerations;
 using Cite.Api.Data.Models;
 using Cite.Api.Infrastructure.Authorization;
 using Cite.Api.Infrastructure.Options;
 using Cite.Api.Services;
 using Cite.Api.Tests.Support;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Cite.Api.ViewModels;
 using SubmissionComment = Cite.Api.ViewModels.SubmissionComment;
@@ -24,6 +26,7 @@ public class SubmissionServiceTests(DatabaseFixture fixture) : DatabaseTestBase(
     private Uri _verb;
     private Dictionary<string, string> _activity;
     private List<Dictionary<string, string>> _grouping;
+    private readonly List<(string Verb, string SubmissionId, string Name, Guid TeamId)> _statements = [];
 
     [Fact]
     public async Task AddCommentAsync_states_the_comment_as_the_result_on_its_scoring_option()
@@ -165,6 +168,143 @@ public class SubmissionServiceTests(DatabaseFixture fixture) : DatabaseTestBase(
         Assert.Equal("", _grouping[0]["description"]);
     }
 
+    /// <summary>
+    /// A caller on none of the evaluation's teams, such as an administrator, gets the change and a statement
+    /// that names no team.
+    /// </summary>
+    [Fact]
+    public async Task UpdateAsync_by_a_caller_without_a_team_names_no_team()
+    {
+        var graph = await TestScenario.SeedEvaluationAsync(Db, Ct);
+        var submission = await TestScenario.SeedSubmissionAsync(Db, Ct, graph, graph.Team.Id);
+        var admin = TestData.User(name: "Admin");
+        await Seed(admin);
+        CaptureStatement();
+
+        await using var context = NewContext();
+        var updated = await Service(context, admin).UpdateAsync(submission.Submission.Id,
+            new UpdateSubmissionRequest { Status = ItemStatus.Complete }, Ct);
+
+        Assert.Equal(ItemStatus.Complete, updated.Status);
+        var statement = Assert.Single(_statements);
+        Assert.Equal((Verb("submitted"), submission.Submission.Id.ToString(), Guid.Empty),
+            (statement.Verb, statement.SubmissionId, statement.TeamId));
+    }
+
+    /// <summary>The statement names the submission that was saved, not the id in the request.</summary>
+    [Fact]
+    public async Task CreateAsync_logs_the_saved_submission_as_initiated()
+    {
+        var graph = await TestScenario.SeedEvaluationAsync(Db, Ct);
+        var user = TestData.User();
+        await Seed(user, TestData.TeamMembership(graph.Team.Id, user.Id));
+        CaptureStatement();
+
+        await using var context = NewContext();
+        var created = await Service(context, user).CreateAsync(new Cite.Api.ViewModels.Submission
+        {
+            Id = Guid.NewGuid(),
+            EvaluationId = graph.Evaluation.Id,
+            ScoringModelId = graph.ScoringModel.Id,
+            TeamId = graph.Team.Id,
+            UserId = user.Id,
+        }, Ct);
+
+        Assert.Equal((Verb("initiated"), created.Id.ToString(), "User Submission — Move 0: Test Move", graph.Team.Id),
+            Assert.Single(_statements));
+    }
+
+    /// <summary>A new move's official, team and user submissions are each logged as initiated.</summary>
+    [Fact]
+    public async Task CreateMoveSubmissions_logs_each_submission_as_initiated()
+    {
+        var (graph, admin, _) = await SeedTeamAndAdmin();
+        var move = TestData.Move(graph.Evaluation.Id, 1, "Second Move");
+        await Seed(move);
+        CaptureStatement();
+
+        await using var context = NewContext();
+        await Service(context, admin).CreateMoveSubmissions(move, context, Ct);
+
+        await AssertInitiated("Official Submission — Move 1: Second Move", "Team Submission — Move 1: Second Move",
+            "User Submission — Move 1: Second Move");
+    }
+
+    /// <summary>A new team's submission for each move is logged as initiated.</summary>
+    [Fact]
+    public async Task CreateTeamSubmissions_logs_each_submission_as_initiated()
+    {
+        var (graph, admin, _) = await SeedTeamAndAdmin();
+        await Seed(TestData.Move(graph.Evaluation.Id, 1, "Second Move"));
+        CaptureStatement();
+
+        await using var context = NewContext();
+        await Service(context, admin).CreateTeamSubmissions(graph.Team, context, Ct);
+
+        await AssertInitiated("Team Submission — Move 0: Test Move", "Team Submission — Move 1: Second Move");
+    }
+
+    /// <summary>A new member's submission for each move is logged as initiated.</summary>
+    [Fact]
+    public async Task CreateUserSubmissions_logs_each_submission_as_initiated()
+    {
+        var (graph, admin, membership) = await SeedTeamAndAdmin();
+        await Seed(TestData.Move(graph.Evaluation.Id, 1, "Second Move"));
+        CaptureStatement();
+
+        await using var context = NewContext();
+        await Service(context, admin).CreateUserSubmissions(membership, context, Ct);
+
+        await AssertInitiated("User Submission — Move 0: Test Move", "User Submission — Move 1: Second Move");
+    }
+
+    /// <summary>
+    /// A statement that fails keeps neither a move's submissions from being created, nor the rest of them from
+    /// being logged, and does not escape to stop the event's other handlers.
+    /// </summary>
+    [Fact]
+    public async Task CreateMoveSubmissions_survives_a_statement_that_fails()
+    {
+        var (graph, admin, _) = await SeedTeamAndAdmin();
+        var move = TestData.Move(graph.Evaluation.Id, 1, "Second Move");
+        await Seed(move);
+        _xApi.IsConfigured().Returns(true);
+        _xApi.CreateAsync(default, default, default, default, default, default, default, Ct)
+            .ReturnsForAnyArgs<bool>(_ => throw new InvalidOperationException("xAPI failed"));
+
+        await using var context = NewContext();
+        await Service(context, admin).CreateMoveSubmissions(move, context, Ct);
+
+        await using var verify = NewContext();
+        Assert.Equal(3, await verify.Submissions.CountAsync(s => s.EvaluationId == graph.Evaluation.Id, Ct));
+        await _xApi.ReceivedWithAnyArgs(3).CreateAsync(default, default, default, default, default, default, default, Ct);
+    }
+
+    private static string Verb(string name) => "https://w3id.org/xapi/dod-isd/verbs/" + name;
+
+    /// <summary>
+    /// One initiated statement per saved submission, with these activity names in any order. The caller is on
+    /// no team, so none names one.
+    /// </summary>
+    private async Task AssertInitiated(params string[] names)
+    {
+        await using var verify = NewContext();
+        var saved = await verify.Submissions.Select(s => s.Id.ToString()).ToListAsync(Ct);
+        Assert.Equal(saved.Order(), _statements.Select(s => s.SubmissionId).Order());
+        Assert.Equal(names.Order(), _statements.Select(s => s.Name).Order());
+        Assert.All(_statements, s => Assert.Equal((Verb("initiated"), Guid.Empty), (s.Verb, s.TeamId)));
+    }
+
+    private async Task<(EvaluationGraph Graph, UserEntity Admin, TeamMembershipEntity Membership)> SeedTeamAndAdmin()
+    {
+        var graph = await TestScenario.SeedEvaluationAsync(Db, Ct);
+        var admin = TestData.User(name: "Admin");
+        var member = TestData.User(name: "Member");
+        var membership = TestData.TeamMembership(graph.Team.Id, member.Id);
+        await Seed(admin, member, membership);
+        return (graph, admin, membership);
+    }
+
     private async Task<(Cite.Api.ViewModels.Submission Submission, UserEntity User)> SeedUserSubmissionAt(
         EvaluationGraph graph, int moveNumber)
     {
@@ -189,7 +329,12 @@ public class SubmissionServiceTests(DatabaseFixture fixture) : DatabaseTestBase(
         _xApi.CreateAsync(Arg.Do<Uri>(x => _verb = x), Arg.Do<Dictionary<string, string>>(x => _activity = x),
             Arg.Any<Dictionary<string, string>>(), Arg.Any<Dictionary<string, string>>(),
             Arg.Do<List<Dictionary<string, string>>>(x => _grouping = x), Arg.Any<Dictionary<string, string>>(), Arg.Any<Guid>(),
-            Arg.Any<CancellationToken>()).Returns(true);
+            Arg.Any<CancellationToken>()).Returns(call =>
+            {
+                var activity = call.ArgAt<Dictionary<string, string>>(1);
+                _statements.Add((call.ArgAt<Uri>(0).ToString(), activity["id"], activity["name"], call.ArgAt<Guid>(6)));
+                return true;
+            });
     }
 
     private SubmissionService Service(Cite.Api.Data.CiteContext context, UserEntity user) =>
