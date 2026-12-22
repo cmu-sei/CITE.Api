@@ -82,20 +82,19 @@ public class ScoringModelControllerTests(DatabaseFixture fixture, CiteAppFactory
     {
         var template = TestData.ScoringModel();
         await Seed(template);
-        var model = template;
-        if (ofAnEvaluation)
-        {
-            var evaluation = TestData.Evaluation(template.Id);
-            await Seed(evaluation);
-            model = TestData.ScoringModel("Evaluation's own");
-            model.EvaluationId = evaluation.Id;
-            await Seed(model);
-        }
+        var owned = (await TestScenario.SeedEvaluationAsync(Db, Ct)).ScoringModel;
+        var model = ofAnEvaluation ? owned : template;
+        var description = model.Description;
         var client = Client(await Actor().WithSystemPermissions(SystemPermission.EditEvaluations).SeedAsync());
 
         await AssertStatus(expected, await client.GetAsync($"api/scoringModels/{model.Id}", Ct));
         await AssertStatus(expected, await client.PutAsJsonAsync($"api/scoringModels/{model.Id}", new { id = model.Id, description = "Edited", calculationEquation = "{sum}" }, Ct));
         await AssertStatus(HttpStatusCode.Forbidden, await client.DeleteAsync($"api/scoringModels/{model.Id}", Ct));
+        var listed = await ReadAsync<List<ScoringModel>>(await client.GetAsync("api/scoringModels", Ct));
+
+        Assert.Equal(owned.Id, Assert.Single(listed).Id);
+        await using var db = NewContext();
+        Assert.Equal(ofAnEvaluation ? "Edited" : description, (await db.ScoringModels.SingleAsync(x => x.Id == model.Id, Ct)).Description);
     }
 
     [Fact]

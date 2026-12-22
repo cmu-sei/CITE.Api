@@ -81,7 +81,8 @@ namespace Cite.Api.Services
             string description = queryParameters.Description;
             var hasDescription = !String.IsNullOrEmpty(description);
             IQueryable<ScoringModelEntity> scoringModels = _context.ScoringModels;
-            // the ones the user created, and the ones a membership, their own or a group's, lets them view
+            // the ones the user created, the ones a membership, their own or a group's, lets them view, and for a
+            // caller who can edit every evaluation, every evaluation's own
             if (!canViewAll)
             {
                 var currentUserId = _user.GetId();
@@ -89,7 +90,11 @@ namespace Cite.Api.Services
                     .Where(x => x.Permissions.Contains(ScoringModelPermission.ViewScoringModel))
                     .Select(x => x.ScoringModelId)
                     .ToList();
-                scoringModels = scoringModels.Where(sm => sm.CreatedBy == currentUserId || viewableIds.Contains(sm.Id));
+                var canEditEvaluations = _authorizationService.GetSystemPermissions().Contains(SystemPermission.EditEvaluations);
+                scoringModels = scoringModels.Where(sm =>
+                    sm.CreatedBy == currentUserId ||
+                    viewableIds.Contains(sm.Id) ||
+                    (canEditEvaluations && sm.EvaluationId != null));
             }
             var scoringModelList = await scoringModels.Where(sm =>
                 (!hasUserId || sm.CreatedBy == userId) &&

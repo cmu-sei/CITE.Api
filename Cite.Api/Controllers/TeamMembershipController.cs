@@ -43,7 +43,7 @@ public class TeamMembershipsController : BaseController
     public async Task<IActionResult> Get([FromRoute] Guid id, CancellationToken ct)
     {
         var result = await _teamMembershipService.GetAsync(id, ct);
-        if (!await _authorizationService.AuthorizeAsync<Team>(result.TeamId, [SystemPermission.ViewEvaluations, SystemPermission.ObserveEvaluations], [EvaluationPermission.ViewEvaluation, EvaluationPermission.ObserveEvaluation], ct) &&
+        if (!await _authorizationService.AuthorizeAsync<Team>(result.TeamId, [SystemPermission.ViewEvaluations, SystemPermission.ObserveEvaluations], [EvaluationPermission.ViewEvaluation, EvaluationPermission.ObserveEvaluation, EvaluationPermission.ManageEvaluation], ct) &&
             !await _authorizationService.AuthorizeAsync<Team>(result.TeamId, [], [TeamPermission.ViewTeam], ct))
             throw new ForbiddenException();
 
@@ -59,7 +59,7 @@ public class TeamMembershipsController : BaseController
     [SwaggerOperation(OperationId = "GetAllTeamMemberships")]
     public async Task<IActionResult> GetAll(Guid id, CancellationToken ct)
     {
-        if (!await _authorizationService.AuthorizeAsync<Team>(id, [SystemPermission.ViewEvaluations, SystemPermission.ObserveEvaluations], [EvaluationPermission.ViewEvaluation, EvaluationPermission.ObserveEvaluation], ct) &&
+        if (!await _authorizationService.AuthorizeAsync<Team>(id, [SystemPermission.ViewEvaluations, SystemPermission.ObserveEvaluations], [EvaluationPermission.ViewEvaluation, EvaluationPermission.ObserveEvaluation, EvaluationPermission.ManageEvaluation], ct) &&
             !await _authorizationService.AuthorizeAsync<Team>(id, [], [TeamPermission.ViewTeam], ct))
             throw new ForbiddenException();
 

@@ -35,7 +35,8 @@ namespace Cite.Api.Controllers
         /// </summary>
         /// <remarks>
         /// Returns every ScoringModel to a caller with the ViewScoringModels permission. Anyone else gets the ones
-        /// they created and the ones they have ViewScoringModel on.
+        /// they created and the ones they have ViewScoringModel on, and with the EditEvaluations permission, the
+        /// ones that belong to an Evaluation.
         /// </remarks>
         /// <param name="queryParameters">Result filtering criteria</param>
         /// <param name="ct"></param>

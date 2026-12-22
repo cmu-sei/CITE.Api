@@ -42,11 +42,15 @@ public class LimitContentDeveloperRoleMigrationTests(DatabaseFixture fixture) : 
         Assert.Equal(Old.Skip(1).Order(), await Cross([.. Old.Skip(1)], revert: false));
     }
 
-    /// <summary>An administrator can have limited the role before the upgrade did, and a rollback must not widen it.</summary>
-    [Fact]
-    public async Task Down_keeps_the_limited_role()
+    /// <summary>An administrator can have limited or changed the role before the upgrade did, and a rollback must keep that.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Down_keeps_the_role_as_it_is(bool changedByAnAdministrator)
     {
-        Assert.Equal(New.Order(), await Cross(New, revert: true));
+        var permissions = changedByAnAdministrator ? Edited : New;
+
+        Assert.Equal(permissions.Order(), await Cross(permissions, revert: true));
     }
 
     /// <summary>
