@@ -196,8 +196,7 @@ namespace Cite.Api.Services
                     .Where(m => m.EvaluationId == evaluation.Id && m.MoveNumber == evaluation.CurrentMoveNumber)
                     .FirstOrDefaultAsync(ct);
 
-                var teamId = (await _context.TeamMemberships
-                    .SingleOrDefaultAsync(tu => tu.UserId == _user.GetId() && tu.Team.EvaluationId == action.EvaluationId)).TeamId;
+                var teamId = await _context.GetXApiTeamIdAsync(_user.GetId(), action.EvaluationId, action.TeamId, ct);
 
                 var activity = new Dictionary<String,String>();
                 activity.Add("id", action.Id.ToString());
