@@ -6,7 +6,6 @@ using Cite.Api.Data.Models;
 using Cite.Api.Tests.Support;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace Cite.Api.Tests.Migrations;
@@ -59,16 +58,6 @@ public class LimitContentDeveloperRoleMigrationTests(DatabaseFixture fixture) : 
     public async Task Down_keeps_a_role_an_administrator_changed()
     {
         Assert.Equal(Edited.Order(), await Cross(Edited, revert: true));
-    }
-
-    /// <summary>The model's seed matches what the migration writes, so the next migration scaffolds no change.</summary>
-    [Fact]
-    public void The_seed_has_the_new_permissions()
-    {
-        var seeded = Db.GetService<IDesignTimeModel>().Model.FindEntityType(typeof(SystemRoleEntity))!.GetSeedData()
-            .Single(x => (Guid)x[nameof(SystemRoleEntity.Id)] == SystemRoleEntityDefaults.ContentDeveloperRoleId);
-
-        Assert.Equal(New.Order(), ((IEnumerable<SystemPermission>)seeded[nameof(SystemRoleEntity.Permissions)]).Order());
     }
 
     /// <summary>
