@@ -179,7 +179,7 @@ namespace Cite.Api.Controllers
         /// Updates a Submission with the attributes specified.
         /// The ID from the route MUST MATCH the ID contained in the submission parameter
         /// <para />
-        /// Accessible only to a ContentDeveloper or an Administrator
+        /// Requires being the User whose Submission it is, SubmitTeamScore on the Team whose Submission it is, or EditOfficialScore on a Team in the Evaluation for its official Submission
         /// </remarks>
         /// <param name="id">The Id of the Submission to update</param>
         /// <param name="submission">The updated Submission values</param>

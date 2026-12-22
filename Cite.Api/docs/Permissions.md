@@ -65,6 +65,19 @@ If you are using Keycloak as your Identity Provider, Roles should work by defaul
 
 # Migration
 
+## Upgrading from 1.14.1 or earlier
+
+The upgrade limits the `Content Developer` Role to the User's own ScoringModels and Evaluations:
+
+- The Role loses its Permissions over other Users' ScoringModels and Evaluations. If its Permissions were changed on the Roles page, the Role is left as it is.
+- The User who created an existing ScoringModel or Evaluation is given the Owner Role on it, unless they already have a membership of their own. This also adds back a creator whose membership was removed.
+- A creator who is an Observer or Advancer of their Evaluation becomes its Owner.
+- Reverting the upgrade doesn't give the Role its old Permissions back.
+
+To keep the old access, add the Permissions back to the Role on the Roles page of the Administration area, or give the Users a custom Role.
+
+## Upgrading from a version prior to 1.9.0
+
 When moving from a version prior to 1.9.0, the database will be migrated from the old Permissions system to the new one. The end result should be no change in access to any existing Users.
 
 - Any existing Users with the old `SystemAdmin` Permission will be migrated to the new `Administrator` Role

@@ -81,7 +81,7 @@ namespace Cite.Api.Controllers
         /// <remarks>
         /// Returns the Team with the id specified
         /// <para />
-        /// Accessible to a member of the Team and to anyone who can view or observe its Evaluation
+        /// Accessible to a member of the Team, to anyone who can edit or manage its Evaluation, and to anyone with the ViewEvaluations or ObserveEvaluations permission
         /// </remarks>
         /// <param name="id">The id of the Team</param>
         /// <param name="ct"></param>
@@ -91,7 +91,7 @@ namespace Cite.Api.Controllers
         [SwaggerOperation(OperationId = "getTeam")]
         public async Task<IActionResult> Get(Guid id, CancellationToken ct)
         {
-            if (!await _authorizationService.AuthorizeAsync<Team>(id, [SystemPermission.ViewEvaluations, SystemPermission.ObserveEvaluations], [EvaluationPermission.ViewEvaluation, EvaluationPermission.ObserveEvaluation], ct) &&
+            if (!await _authorizationService.AuthorizeAsync<Team>(id, [SystemPermission.ViewEvaluations, SystemPermission.ObserveEvaluations], [EvaluationPermission.EditEvaluation, EvaluationPermission.ManageEvaluation], ct) &&
                 !await _authorizationService.AuthorizeAsync<Team>(id, [], [TeamPermission.ViewTeam], ct))
                 throw new ForbiddenException();
 

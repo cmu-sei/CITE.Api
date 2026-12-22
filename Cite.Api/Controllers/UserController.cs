@@ -55,7 +55,7 @@ namespace Cite.Api.Controllers
         /// <remarks>
         /// Returns a list of all of the Users in the evaluation.
         /// <para />
-        /// Accessible to a member of one of its Teams and to anyone who can view or observe the Evaluation
+        /// Accessible to a member of one of its Teams, to anyone who can edit or manage the Evaluation, and to anyone with the ObserveEvaluations permission
         /// </remarks>
         /// <returns></returns>
         [HttpGet("evaluations/{evaluationId}/users")]
@@ -63,8 +63,8 @@ namespace Cite.Api.Controllers
         [SwaggerOperation(OperationId = "getEvaluationUsers")]
         public async Task<IActionResult> GetEvaluationUsers(Guid evaluationId, CancellationToken ct)
         {
-            var canViewEvaluation = await _authorizationService.AuthorizeAsync<Evaluation>(evaluationId, [SystemPermission.ObserveEvaluations], [EvaluationPermission.ViewEvaluation, EvaluationPermission.ObserveEvaluation], ct);
-            var list = await _userService.GetByEvaluationAsync(evaluationId, canViewEvaluation, ct);
+            var canViewAllTeams = await _authorizationService.AuthorizeAsync<Evaluation>(evaluationId, [SystemPermission.ObserveEvaluations], [EvaluationPermission.EditEvaluation, EvaluationPermission.ManageEvaluation], ct);
+            var list = await _userService.GetByEvaluationAsync(evaluationId, canViewAllTeams, ct);
             return Ok(list);
         }
 

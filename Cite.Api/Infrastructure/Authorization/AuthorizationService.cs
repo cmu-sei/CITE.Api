@@ -27,6 +27,10 @@ public interface ICiteAuthorizationService
         EvaluationPermission[] requiredEvaluationPermissions,
         CancellationToken cancellationToken) where T : IAuthorizationType;
 
+    /// <summary>
+    /// A scoring-model-scoped check. EditEvaluations also gives ViewScoringModel and EditScoringModel on every
+    /// scoring model that belongs to an evaluation, as EditEvaluation on one evaluation gives them on its own.
+    /// </summary>
     Task<bool> AuthorizeAsync<T>(
         Guid? resourceId,
         SystemPermission[] requiredSystemPermissions,
@@ -109,6 +113,13 @@ public class AuthorizationService(
                 var scoringModelPermissionResult = await authService.AuthorizeAsync(claimsPrincipal, null, scoringModelPermissionRequirement);
 
                 succeeded = scoringModelPermissionResult.Succeeded;
+
+                if (!succeeded &&
+                    requiredScoringModelPermissions.Any(x => x is ScoringModelPermission.ViewScoringModel or ScoringModelPermission.EditScoringModel) &&
+                    await HasSystemPermission<IAuthorizationType>([SystemPermission.EditEvaluations]))
+                {
+                    succeeded = await dbContext.ScoringModels.AnyAsync(x => x.Id == scoringModelId && x.EvaluationId != null, cancellationToken);
+                }
             }
 
         }

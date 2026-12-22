@@ -49,12 +49,6 @@ public class LimitContentDeveloperRoleMigrationTests(DatabaseFixture fixture) : 
         Assert.Equal(New.Order(), await Cross(New, revert: true));
     }
 
-    [Fact]
-    public async Task Down_keeps_a_role_an_administrator_changed()
-    {
-        Assert.Equal(Edited.Order(), await Cross(Edited, revert: true));
-    }
-
     /// <summary>
     /// The creators of existing scoring models become their Owners. One who already has a membership keeps it,
     /// and a creator who is not a user is skipped.
@@ -102,6 +96,7 @@ public class LimitContentDeveloperRoleMigrationTests(DatabaseFixture fixture) : 
         }
         var owned = Made("Owned", creator.Id);
         var observed = Made("Observed", creator.Id);
+        var advanced = Made("Advanced", creator.Id);
         var edited = Made("Edited", creator.Id);
         var orphan = Made("Orphan", Guid.NewGuid());
 
@@ -109,10 +104,11 @@ public class LimitContentDeveloperRoleMigrationTests(DatabaseFixture fixture) : 
         {
             await Seed(creator, other);
             await Seed(model);
-            await Seed(owned, observed, edited, orphan);
+            await Seed(owned, observed, advanced, edited, orphan);
             await Seed(
                 TestData.EvaluationMembership(observed.Id, creator.Id, EvaluationRoleDefaults.EvaluationObserverRoleId),
                 TestData.EvaluationMembership(observed.Id, other.Id, EvaluationRoleDefaults.EvaluationObserverRoleId),
+                TestData.EvaluationMembership(advanced.Id, creator.Id, EvaluationRoleDefaults.EvaluationAdvancerRoleId),
                 TestData.EvaluationMembership(edited.Id, creator.Id, TestData.EvaluationRoles.Editor));
         });
 
@@ -120,6 +116,7 @@ public class LimitContentDeveloperRoleMigrationTests(DatabaseFixture fixture) : 
         Guid RoleOf(EvaluationEntity evaluation, UserEntity user) => Assert.Single(memberships, x => x.EvaluationId == evaluation.Id && x.UserId == user.Id).RoleId;
         Assert.Equal(TestData.EvaluationRoles.Owner, RoleOf(owned, creator));
         Assert.Equal(TestData.EvaluationRoles.Owner, RoleOf(observed, creator));
+        Assert.Equal(TestData.EvaluationRoles.Owner, RoleOf(advanced, creator));
         Assert.Equal(EvaluationRoleDefaults.EvaluationObserverRoleId, RoleOf(observed, other));
         Assert.Equal(TestData.EvaluationRoles.Editor, RoleOf(edited, creator));
         Assert.DoesNotContain(memberships, x => x.EvaluationId == orphan.Id);

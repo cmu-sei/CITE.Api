@@ -105,7 +105,7 @@ namespace Cite.Api.Controllers
         /// <remarks>
         /// Creates a new ScoringCategory with the attributes specified
         /// <para />
-        /// Requires the EditScoringModels permission, or EditScoringModel on the ScoringModel
+        /// Requires the EditScoringModels permission or EditScoringModel on the ScoringModel, or being able to edit the Evaluation it belongs to
         /// </remarks>
         /// <param name="scoringCategory">The data used to create the ScoringCategory</param>
         /// <param name="ct"></param>
@@ -129,7 +129,7 @@ namespace Cite.Api.Controllers
         /// Updates a ScoringCategory with the attributes specified.
         /// The ID from the route MUST MATCH the ID contained in the scoringCategory parameter
         /// <para />
-        /// Requires the EditScoringModels permission, or EditScoringModel on the ScoringModel
+        /// Requires the EditScoringModels permission or EditScoringModel on the ScoringModel, or being able to edit the Evaluation it belongs to
         /// </remarks>
         /// <param name="id">The Id of the ScoringCategory to update</param>
         /// <param name="scoringCategory">The updated ScoringCategory values</param>
@@ -152,7 +152,7 @@ namespace Cite.Api.Controllers
         /// <remarks>
         /// Deletes a  ScoringCategory with the specified id
         /// <para />
-        /// Requires the EditScoringModels permission, or EditScoringModel on the ScoringModel
+        /// Requires the EditScoringModels permission or EditScoringModel on the ScoringModel, or being able to edit the Evaluation it belongs to
         /// </remarks>
         /// <param name="id">The id of the ScoringCategory to delete</param>
         /// <param name="ct"></param>

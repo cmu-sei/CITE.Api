@@ -28,7 +28,7 @@ namespace Cite.Api.ViewModels
         /// they see the team's responses but not its members' own submissions, the author of a comment, or who
         /// checked an action. The team's own members still see the names, and so do the evaluation's owners and
         /// anyone with the system ViewEvaluations or ManageEvaluations permission, which includes the default
-        /// system Observer, Content Developer and Administrator roles. It hides the names from the evaluation's
+        /// system Observer and Administrator roles. It hides the names from the evaluation's
         /// Observer and Facilitator roles. Left out or null when creating an evaluation, it is false.
         /// </summary>
         public bool? HideNamesFromObservers { get; set; }

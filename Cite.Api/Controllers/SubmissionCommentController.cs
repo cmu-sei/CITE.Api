@@ -97,7 +97,7 @@ namespace Cite.Api.Controllers
         /// <remarks>
         /// Creates a new SubmissionComment with the attributes specified
         /// <para />
-        /// Accessible only to a ContentDeveloper or an Administrator
+        /// Requires being the User whose Submission it is, EditTeamScore on the Team whose Submission it is, or EditOfficialScore on a Team in the Evaluation for its official Submission
         /// </remarks>
         /// <param name="submissionComment">The data used to create the SubmissionComment</param>
         /// <param name="ct"></param>
@@ -120,7 +120,7 @@ namespace Cite.Api.Controllers
         /// Updates a SubmissionComment with the attributes specified.
         /// The ID from the route MUST MATCH the ID contained in the submissionComment parameter
         /// <para />
-        /// Accessible only to a ContentDeveloper or an Administrator
+        /// Requires being the User whose Submission it is, EditTeamScore on the Team whose Submission it is, or EditOfficialScore on a Team in the Evaluation for its official Submission
         /// </remarks>
         /// <param name="id">The Id of the SubmissionComment to update</param>
         /// <param name="submissionComment">The updated SubmissionComment values</param>
@@ -143,7 +143,7 @@ namespace Cite.Api.Controllers
         /// <remarks>
         /// Deletes a  SubmissionComment with the specified id
         /// <para />
-        /// Accessible only to a ContentDeveloper or an Administrator
+        /// Requires being the User whose Submission it is, EditTeamScore on the Team whose Submission it is, or EditOfficialScore on a Team in the Evaluation for its official Submission
         /// </remarks>
         /// <param name="id">The id of the SubmissionComment to delete</param>
         /// <param name="ct"></param>

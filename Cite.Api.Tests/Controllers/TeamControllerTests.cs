@@ -180,12 +180,14 @@ public class TeamControllerTests(DatabaseFixture fixture, CiteAppFactory factory
         await AssertApiError(HttpStatusCode.Forbidden, await Client(actor).GetAsync($"api/teams/{graph.Team.Id}", Ct));
     }
 
-    /// <summary>The evaluation's team list needs the same permissions on the evaluation.</summary>
+    /// <summary>Whoever edits or manages the evaluation sets up its teams. Viewing it is not enough.</summary>
     [Theory]
-    [InlineData(EvaluationPermission.ViewEvaluation, HttpStatusCode.OK)]
-    [InlineData(EvaluationPermission.ObserveEvaluation, HttpStatusCode.OK)]
+    [InlineData(EvaluationPermission.EditEvaluation, HttpStatusCode.OK)]
+    [InlineData(EvaluationPermission.ManageEvaluation, HttpStatusCode.OK)]
+    [InlineData(EvaluationPermission.ViewEvaluation, HttpStatusCode.Forbidden)]
+    [InlineData(EvaluationPermission.ObserveEvaluation, HttpStatusCode.Forbidden)]
     [InlineData(EvaluationPermission.ParticipateInEvaluation, HttpStatusCode.Forbidden)]
-    public async Task Get_answers_a_caller_who_can_view_or_observe_its_evaluation(EvaluationPermission permission, HttpStatusCode expected)
+    public async Task Get_answers_a_caller_who_can_edit_or_manage_its_evaluation(EvaluationPermission permission, HttpStatusCode expected)
     {
         var graph = await Seed();
         var actor = await Actor().OnEvaluation(graph.Evaluation.Id, permissions: [permission]).SeedAsync();

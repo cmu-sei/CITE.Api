@@ -32,7 +32,7 @@ namespace Cite.Api.Services
 {
     public interface IScoringModelService
     {
-        Task<IEnumerable<ViewModels.ScoringModel>> GetAsync(ScoringModelGet queryParameters, CancellationToken ct);
+        Task<IEnumerable<ViewModels.ScoringModel>> GetAsync(ScoringModelGet queryParameters, bool canViewAll, CancellationToken ct);
         Task<ViewModels.ScoringModel> GetAsync(Guid id, bool hasPermission, bool viewAsAdmin, CancellationToken ct);
         Task<ViewModels.ScoringModel> CreateAsync(ViewModels.CreateScoringModelRequest scoringModel, CancellationToken ct);
         Task<ViewModels.ScoringModel> CopyAsync(Guid scoringModelId, CancellationToken ct, string descriptionSuffix = null);
@@ -66,7 +66,7 @@ namespace Cite.Api.Services
             _mainHub = mainHub;
         }
 
-        public async Task<IEnumerable<ViewModels.ScoringModel>> GetAsync(ScoringModelGet queryParameters, CancellationToken ct)
+        public async Task<IEnumerable<ViewModels.ScoringModel>> GetAsync(ScoringModelGet queryParameters, bool canViewAll, CancellationToken ct)
         {
             // filter based on user
             var userId = Guid.Empty;
@@ -80,11 +80,22 @@ namespace Cite.Api.Services
             // filter based on description
             string description = queryParameters.Description;
             var hasDescription = !String.IsNullOrEmpty(description);
-            var scoringModelList = await _context.ScoringModels.Where(sm =>
+            IQueryable<ScoringModelEntity> scoringModels = _context.ScoringModels;
+            // the ones the user created, and the ones a membership, their own or a group's, lets them view
+            if (!canViewAll)
+            {
+                var currentUserId = _user.GetId();
+                var viewableIds = _authorizationService.GetScoringModelPermissions()
+                    .Where(x => x.Permissions.Contains(ScoringModelPermission.ViewScoringModel))
+                    .Select(x => x.ScoringModelId)
+                    .ToList();
+                scoringModels = scoringModels.Where(sm => sm.CreatedBy == currentUserId || viewableIds.Contains(sm.Id));
+            }
+            var scoringModelList = await scoringModels.Where(sm =>
                 (!hasUserId || sm.CreatedBy == userId) &&
                 (includeArchived || sm.Status != ItemStatus.Archived) &&
                 (!hasDescription || sm.Description.Contains(description))
-            ).ToListAsync();
+            ).ToListAsync(ct);
 
             return scoringModelList.Select(x => x.ToScoringModel()).ToList();
         }

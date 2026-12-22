@@ -23,7 +23,7 @@ namespace Cite.Api.Services
     public interface IUserService
     {
         Task<IEnumerable<User>> GetAsync(CancellationToken ct);
-        Task<IEnumerable<UserIdentity>> GetByEvaluationAsync(Guid evaluationId, bool canViewEvaluation, CancellationToken ct);
+        Task<IEnumerable<UserIdentity>> GetByEvaluationAsync(Guid evaluationId, bool canViewAllTeams, CancellationToken ct);
         Task<User> GetAsync(Guid id, CancellationToken ct);
         Task<User> CreateAsync(User user, CancellationToken ct);
         Task<User> UpdateAsync(Guid id, User user, CancellationToken ct);
@@ -54,7 +54,7 @@ namespace Cite.Api.Services
             return items.Select(x => x.ToUser()).ToList();
         }
 
-        public async Task<IEnumerable<UserIdentity>> GetByEvaluationAsync(Guid evaluationId, bool canViewEvaluation, CancellationToken ct)
+        public async Task<IEnumerable<UserIdentity>> GetByEvaluationAsync(Guid evaluationId, bool canViewAllTeams, CancellationToken ct)
         {
             var items = await _context.TeamMemberships
                 .Where(em => em.Team.EvaluationId == evaluationId)
@@ -65,7 +65,7 @@ namespace Cite.Api.Services
                 })
                 .ToArrayAsync(ct);
             var userId = _user.GetId();
-            if (!canViewEvaluation && !items.Any(m => m.Id == userId))
+            if (!canViewAllTeams && !items.Any(m => m.Id == userId))
                 throw new ForbiddenException();
 
             return items;

@@ -38,7 +38,8 @@ namespace Cite.Api.Migrations.PostgreSQL.Migrations
                 "WHERE m.evaluation_id = e.id AND m.user_id = e.created_by);");
 
             // The roles and groups migration made some team members Observers or Advancers of their evaluation. A
-            // creator among them has only that, so it becomes Owner, which includes what the two roles allow.
+            // creator among them has only that, so it becomes Owner, which includes what the two roles allow. That also
+            // raises a creator someone gave one of the two roles by hand: the two can't be told apart.
             migrationBuilder.Sql(
                 "UPDATE evaluation_memberships m SET role_id = '1a3f26cd-9d99-4b98-b914-12931e78619a' " +
                 "FROM evaluations e WHERE m.evaluation_id = e.id AND m.user_id = e.created_by " +

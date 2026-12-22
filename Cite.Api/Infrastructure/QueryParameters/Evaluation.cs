@@ -13,7 +13,7 @@ namespace Cite.Api.Infrastructure.QueryParameters
         public string UserId { get; set; }
 
         /// <summary>
-        /// Whether or not to return records only for a designated team
+        /// Whether or not to return records only for a designated scoring model
         /// </summary>
         public string ScoringModelId { get; set; }
 
