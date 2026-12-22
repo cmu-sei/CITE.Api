@@ -258,9 +258,12 @@ public class SubmissionServiceTests(DatabaseFixture fixture) : DatabaseTestBase(
         await AssertInitiated("User Submission — Move 0: Test Move", "User Submission — Move 1: Second Move");
     }
 
-    /// <summary>A statement that fails does not keep a move's remaining submissions from being created.</summary>
+    /// <summary>
+    /// A statement that fails keeps neither a move's submissions from being created, nor the rest of them from
+    /// being logged, and does not escape to stop the event's other handlers.
+    /// </summary>
     [Fact]
-    public async Task CreateMoveSubmissions_creates_every_submission_before_logging_any()
+    public async Task CreateMoveSubmissions_survives_a_statement_that_fails()
     {
         var (graph, admin, _) = await SeedTeamAndAdmin();
         var move = TestData.Move(graph.Evaluation.Id, 1, "Second Move");
@@ -270,10 +273,11 @@ public class SubmissionServiceTests(DatabaseFixture fixture) : DatabaseTestBase(
             .ReturnsForAnyArgs<bool>(_ => throw new InvalidOperationException("xAPI failed"));
 
         await using var context = NewContext();
-        await Assert.ThrowsAsync<InvalidOperationException>(() => Service(context, admin).CreateMoveSubmissions(move, context, Ct));
+        await Service(context, admin).CreateMoveSubmissions(move, context, Ct);
 
         await using var verify = NewContext();
         Assert.Equal(3, await verify.Submissions.CountAsync(s => s.EvaluationId == graph.Evaluation.Id, Ct));
+        await _xApi.ReceivedWithAnyArgs(3).CreateAsync(default, default, default, default, default, default, default, Ct);
     }
 
     private static string Verb(string name) => "https://w3id.org/xapi/dod-isd/verbs/" + name;

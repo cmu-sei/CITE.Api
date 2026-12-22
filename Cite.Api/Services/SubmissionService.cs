@@ -1106,8 +1106,9 @@ namespace Cite.Api.Services
 
         /// <summary>
         /// Logs each new submission as initiated by the current user. The submissions created with a move, team
-        /// or membership are logged only once all of them are saved, so that a statement that fails does not
-        /// keep the rest from being created.
+        /// or membership are logged only once all of them are saved. A statement that fails is written to the log
+        /// and skipped: the submissions exist by then, and an exception here would also stop the other handlers
+        /// of the entity event.
         /// </summary>
         private async Task LogInitiatedXApiAsync(IEnumerable<SubmissionEntity> submissions, CancellationToken ct)
         {
@@ -1117,7 +1118,23 @@ namespace Cite.Api.Services
             var verb = new Uri("https://w3id.org/xapi/dod-isd/verbs/initiated");
             foreach (var submission in submissions)
             {
-                await LogXApiAsync(verb, submission.ToSubmission(), null, ct);
+                try
+                {
+                    // only what the statement reads: mapping the whole scoresheet is slow for a large evaluation
+                    var logged = new Submission
+                    {
+                        Id = submission.Id,
+                        EvaluationId = submission.EvaluationId.Value,
+                        TeamId = submission.TeamId,
+                        UserId = submission.UserId,
+                        MoveNumber = submission.MoveNumber,
+                    };
+                    await LogXApiAsync(verb, logged, null, ct);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    _logger.LogError(ex, "Failed to log submission {SubmissionId} as initiated", submission.Id);
+                }
             }
         }
 
