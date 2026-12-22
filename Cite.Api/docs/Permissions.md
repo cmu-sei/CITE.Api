@@ -19,7 +19,7 @@ Permissions can be applied to Users by grouping them into Roles. There are two t
 - System Roles - Each User can have a System Role applied to them that gives global Permissions across all of CITE. The three default System Roles are:
 
   - Administrator - Has all Permissions within the system.
-  - Content Developer - Has the Create, View, Edit, and Manage Permissions for ScoringModels and Evaluations, plus `ExecuteEvaluations`, `ObserveEvaluations`, `ViewRoles`, and `ViewGroups`. These are global Permissions, so Users in this Role can create, view, edit, and manage any ScoringModel or Evaluation, and advance moves and observe teams in any Evaluation, not only their own. They can't change global settings.
+  - Content Developer - Has the `CreateScoringModels`, `ViewScoringModels`, `CreateEvaluations`, `ViewRoles`, and `ViewGroups` Permissions. The User who creates a ScoringModel or Evaluation is given the Owner Role on it, so Users in this Role can create ScoringModels and Evaluations and manage their own, but not other Users' unless they are added as members. They can view every ScoringModel, because an Evaluation is created from one. They can't change global settings.
   - Observer - Has every View Permission, such as `ViewScoringModels` and `ViewEvaluations`. Users in this role can view all ScoringModels and Evaluations, but cannot make any changes.
 
   These are the seeded defaults. Users with the `ManageRoles` Permission can change the Permissions of the Content Developer and Observer Roles.

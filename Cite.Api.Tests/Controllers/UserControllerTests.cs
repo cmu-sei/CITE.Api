@@ -47,6 +47,21 @@ public class UserControllerTests(DatabaseFixture fixture, CiteAppFactory factory
         Assert.Contains(users, x => x.Id == user.Id);
     }
 
+    /// <summary>A creator adds members to their own evaluations and scoring models, so a Create permission is enough.</summary>
+    [Theory]
+    [InlineData(SystemPermission.CreateEvaluations)]
+    [InlineData(SystemPermission.CreateScoringModels)]
+    public async Task GetAll_lists_the_users_for_a_caller_holding_only_a_Create_permission(SystemPermission permission)
+    {
+        var user = TestData.User();
+        await Seed(user);
+        var actor = await Actor().WithSystemPermissions(permission).SeedAsync();
+
+        var users = await ReadAsync<List<User>>(await Client(actor).GetAsync("api/users", Ct));
+
+        Assert.Contains(users, x => x.Id == user.Id);
+    }
+
     [Fact]
     public async Task GetAll_is_forbidden_for_a_caller_holding_only_ManageUsers()
     {

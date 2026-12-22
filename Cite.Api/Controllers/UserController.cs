@@ -42,7 +42,7 @@ namespace Cite.Api.Controllers
         [SwaggerOperation(OperationId = "getUsers")]
         public async Task<IActionResult> Get(CancellationToken ct)
         {
-            if (!await _authorizationService.AuthorizeAsync([SystemPermission.ViewUsers, SystemPermission.ViewEvaluations], ct))
+            if (!await _authorizationService.AuthorizeAsync([SystemPermission.ViewUsers, SystemPermission.ViewEvaluations, SystemPermission.CreateEvaluations, SystemPermission.CreateScoringModels], ct))
                 throw new ForbiddenException();
 
             var list = await _userService.GetAsync(ct);

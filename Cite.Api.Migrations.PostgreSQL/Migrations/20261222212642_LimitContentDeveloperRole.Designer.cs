@@ -16,8 +16,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Cite.Api.Migrations.PostgreSQL.Migrations
 {
     [DbContext(typeof(CiteContext))]
-    [Migration("20261211205508_UpdateContentDeveloperRoleDescription")]
-    partial class UpdateContentDeveloperRoleDescription
+    [Migration("20261222212642_LimitContentDeveloperRole")]
+    partial class LimitContentDeveloperRole
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -1080,10 +1080,10 @@ namespace Cite.Api.Migrations.PostgreSQL.Migrations
                         {
                             Id = new Guid("d80b73c3-95d7-4468-8650-c62bbd082507"),
                             AllPermissions = false,
-                            Description = "Can create, view, edit, and manage all Evaluations and Scoring Models.",
+                            Description = "Can create and manage their own Evaluations and Scoring Models.",
                             Immutable = false,
                             Name = "Content Developer",
-                            Permissions = new[] { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 14 }
+                            Permissions = new[] { 0, 1, 4, 12, 14 }
                         },
                         new
                         {

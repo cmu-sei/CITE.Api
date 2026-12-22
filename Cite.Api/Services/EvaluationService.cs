@@ -298,6 +298,10 @@ namespace Cite.Api.Services
             {
                 _context.ScoringModels.Add(newSm);       // cascades to categories + options
                 _context.Evaluations.Add(newEval);        // cascades to teams + moves
+                _context.ScoringModelMemberships.Add(new ScoringModelMembershipEntity(newScoringModelId, currentUserId, null)
+                {
+                    RoleId = ScoringModelRoleEntityDefaults.ScoringModelOwnerRoleId
+                });
                 _context.EvaluationMemberships.Add(new EvaluationMembershipEntity
                 {
                     UserId = currentUserId,
