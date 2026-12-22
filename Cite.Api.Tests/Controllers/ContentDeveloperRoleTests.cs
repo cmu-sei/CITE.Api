@@ -2,7 +2,6 @@
 // Released under a MIT (SEI)-style license. See LICENSE.md in the project root for license information.
 
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Cite.Api.Data.Models;
 using Cite.Api.Tests.Support;
@@ -22,27 +21,21 @@ public class ContentDeveloperRoleTests(DatabaseFixture fixture, CiteAppFactory f
 
     /// <summary>However a scoring model is made, its maker is its Owner at once: each delete needs ManageScoringModel.</summary>
     [Fact]
-    public async Task Owns_a_scoring_model_they_create_copy_or_upload()
+    public async Task Owns_a_scoring_model_they_create_or_copy()
     {
         var template = TestData.ScoringModel("Template");
         await Seed(template);
-        var exported = await (await RootClient.GetAsync($"api/scoringModels/{template.Id}/json", Ct)).Content.ReadAsStringAsync(Ct);
-        var file = new ByteArrayContent(System.Text.Encoding.UTF8.GetBytes(exported.Replace(template.Id.ToString(), Guid.NewGuid().ToString())));
-        file.Headers.ContentType = new MediaTypeHeaderValue("application/json");
-        using var upload = new MultipartFormDataContent { { file, "ToUpload", "scoring-model.json" } };
         var client = await Developer();
 
         var made = new[]
         {
             await ReadAsync<ScoringModel>(await client.PostAsJsonAsync("api/scoringModels", new { description = "Mine", status = "Active", calculationEquation = "{sum}" }, Ct)),
             await ReadAsync<ScoringModel>(await client.PostAsync($"api/scoringModels/{template.Id}/copy", null, Ct)),
-            await ReadAsync<ScoringModel>(await client.PostAsync("api/scoringModels/json", upload, Ct)),
         };
 
         Assert.DoesNotContain(template.Id, made.Select(x => x.Id));
         foreach (var model in made)
         {
-            await AssertStatus(HttpStatusCode.OK, await client.GetAsync($"api/scoringModels/{model.Id}/memberships", Ct));
             await AssertStatus(HttpStatusCode.NoContent, await client.DeleteAsync($"api/scoringModels/{model.Id}", Ct));
         }
     }

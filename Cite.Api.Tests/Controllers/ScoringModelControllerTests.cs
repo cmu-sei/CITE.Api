@@ -662,6 +662,8 @@ public class ScoringModelControllerTests(DatabaseFixture fixture, CiteAppFactory
         Assert.NotEqual(model.Id, imported.Id);
         Assert.Equal("Template *copy by Importer*", imported.Description);
         Assert.Single(imported.ScoringCategories);
+        // the importer owns the copy, so can delete it
+        await AssertStatus(HttpStatusCode.NoContent, await Client(actor).DeleteAsync($"api/scoringModels/{imported.Id}", Ct));
     }
 
     /// <summary>

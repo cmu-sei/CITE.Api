@@ -51,22 +51,19 @@ namespace Cite.Api.Services
         private readonly ClaimsPrincipal _user;
         private readonly ILogger<IScoringModelService> _logger;
         private readonly IHubContext<MainHub> _mainHub;
-        private readonly IUserClaimsService _userClaimsService;
 
         public ScoringModelService(
             CiteContext context,
             ICiteAuthorizationService authorizationService,
             IPrincipal user,
             ILogger<IScoringModelService> logger,
-            IHubContext<MainHub> mainHub,
-            IUserClaimsService userClaimsService)
+            IHubContext<MainHub> mainHub)
         {
             _context = context;
             _authorizationService = authorizationService;
             _user = user as ClaimsPrincipal;
             _logger = logger;
             _mainHub = mainHub;
-            _userClaimsService = userClaimsService;
         }
 
         public async Task<IEnumerable<ViewModels.ScoringModel>> GetAsync(ScoringModelGet queryParameters, CancellationToken ct)
@@ -169,7 +166,6 @@ namespace Cite.Api.Services
             _context.ScoringModels.Add(scoringModelEntity);
             AddOwner(scoringModelEntity.Id, userId);
             await _context.SaveChangesAsync(ct);
-            await _userClaimsService.RefreshClaims(userId);
 
             return await GetAsync(scoringModelEntity.Id, true, true, ct);
         }
@@ -242,7 +238,6 @@ namespace Cite.Api.Services
             _context.ScoringModels.Add(newScoringModel);
             AddOwner(newScoringModelId, currentUserId);
             await _context.SaveChangesAsync(ct);
-            await _userClaimsService.RefreshClaims(currentUserId);
 
             _logger.LogInformation($"Successfully copied scoring model {newScoringModelId}");
 
@@ -258,8 +253,7 @@ namespace Cite.Api.Services
         }
 
         /// <summary>
-        /// Makes the creator the scoring model's Owner, as an evaluation's creator is. The caller saves, then
-        /// refreshes the creator's claims.
+        /// Makes the creator the scoring model's Owner, as an evaluation's creator is. The caller saves.
         /// </summary>
         private void AddOwner(Guid scoringModelId, Guid userId) =>
             _context.ScoringModelMemberships.Add(new ScoringModelMembershipEntity(scoringModelId, userId, null)
