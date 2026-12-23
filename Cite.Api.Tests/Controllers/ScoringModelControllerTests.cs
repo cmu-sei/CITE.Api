@@ -4,6 +4,8 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using Cite.Api.Data.Enumerations;
 using Cite.Api.Data.Models;
@@ -692,6 +694,29 @@ public class ScoringModelControllerTests(DatabaseFixture fixture, CiteAppFactory
         Assert.Single(imported.ScoringCategories);
         // the importer owns the copy, so can delete it
         await AssertStatus(HttpStatusCode.NoContent, await Client(actor).DeleteAsync($"api/scoringModels/{imported.Id}", Ct));
+    }
+
+    /// <summary>Only the scoring model's own content is saved; submissions, memberships and the users they name are left out.</summary>
+    [Fact]
+    public async Task UploadJson_saves_nothing_but_the_scoring_models_own_content()
+    {
+        var graph = await TestScenario.SeedEvaluationAsync(Db, Ct);
+        var file = TestData.ScoringModel("From a file");
+        var submission = TestData.Submission(file.Id, graph.Evaluation.Id);
+        submission.User = TestData.User(name: "From the file");
+        file.Submissions.Add(submission);
+        file.Memberships.Add(TestData.ScoringModelMembership(file.Id, Root.Id, TestData.ScoringModelRoles.Owner));
+        var actor = await Actor().WithSystemPermissions(SystemPermission.CreateScoringModels).SeedAsync();
+        var before = await Counts();
+        var json = JsonSerializer.SerializeToUtf8Bytes(file, new JsonSerializerOptions { ReferenceHandler = ReferenceHandler.Preserve });
+
+        var imported = await ReadAsync<ScoringModel>(await Client(actor).PostAsync("api/scoringModels/json", Upload(json), Ct));
+
+        Assert.Equal("From a file", imported.Description);
+        Assert.False(await ReadBack(db => db.ScoringModelMemberships.AnyAsync(x => x.UserId == Root.Id, Ct)));
+        Assert.Equal(before, await Counts());
+
+        Task<(int, int)> Counts() => ReadBack(async db => (await db.Users.CountAsync(Ct), await db.Submissions.CountAsync(Ct)));
     }
 
     /// <summary>

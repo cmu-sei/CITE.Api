@@ -556,117 +556,9 @@ public class MappedResponseTests(DatabaseFixture fixture, CiteAppFactory factory
         Assert.Single(copy.Moves);
     }
 
-    /// <summary>
-    /// A scoring model file is copied whole, so submissions written into it are stored with the copy, with their
-    /// categories, options and comments.
-    /// </summary>
+    /// <summary>A file with submissions is imported without them, whatever they refer to and however often.</summary>
     [Fact]
-    public async Task A_scoring_model_file_with_submissions_stores_them_with_the_copy()
-    {
-        var graph = await SeedScoredSubmission();
-        var fileId = Guid.NewGuid();
-        var json = $$$"""
-        {"$id":"1","Id":"{{{fileId}}}","Description":"Uploaded","CalculationEquation":"{sum}","Status":1,
-         "ScoringCategories":{"$id":"2","$values":[]},
-         "Submissions":{"$id":"3","$values":[{"$id":"4","Id":"{{{Guid.NewGuid()}}}","Score":3,"Status":{{{(int)ItemStatus.Complete}}},"ScoringModelId":"{{{fileId}}}",
-           "EvaluationId":"{{{graph.Evaluation.Id}}}","MoveNumber":7,"ScoringModel":{"$ref":"1"},
-           "SubmissionCategories":{"$id":"5","$values":[{"$id":"6","Score":1.5,"ScoringCategoryId":"{{{graph.Category.Id}}}",
-             "SubmissionOptions":{"$id":"7","$values":[{"$id":"8","IsSelected":true,"ScoringOptionId":"{{{graph.Option.Id}}}",
-               "SubmissionComments":{"$id":"9","$values":[{"$id":"10","Comment":"From the file"}]}}]}}]}}]},
-         "Memberships":{"$id":"11","$values":[]},"SeverityLevels":[]}
-        """;
-
-        var uploaded = await ReadAsync<ScoringModel>(await RootClient.PostAsync("api/scoringModels/json", Upload(json), Ct));
-
-        await using var context = NewContext();
-        var submission = await context.Submissions
-            .Include(x => x.SubmissionCategories).ThenInclude(x => x.SubmissionOptions).ThenInclude(x => x.SubmissionComments)
-            .SingleAsync(x => x.ScoringModelId == uploaded.Id, Ct);
-        Assert.Equal((7, 3.0, ItemStatus.Complete, (Guid?)graph.Evaluation.Id), (submission.MoveNumber, submission.Score, submission.Status, submission.EvaluationId));
-        var category = Assert.Single(submission.SubmissionCategories);
-        Assert.Equal((1.5, graph.Category.Id), (category.Score, category.ScoringCategoryId));
-        var option = Assert.Single(category.SubmissionOptions);
-        Assert.Equal((true, graph.Option.Id), (option.IsSelected, option.ScoringOptionId));
-        Assert.Equal("From the file", Assert.Single(option.SubmissionComments).Comment);
-    }
-
-    /// <summary>
-    /// What a file nests in a submission is copied with it: a user the file nests is stored as it is, and a
-    /// team, as a copy of its own that the copied submission is put on.
-    /// </summary>
-    [Fact]
-    public async Task A_scoring_model_file_stores_the_user_and_a_copy_of_the_team_nested_in_a_submission()
-    {
-        var graph = await SeedScoredSubmission();
-        var teamType = TestData.TeamType();
-        await Seed(teamType);
-        var fileId = Guid.NewGuid();
-        var userId = Guid.NewGuid();
-        var teamId = Guid.NewGuid();
-        var json = $$$"""
-        {"$id":"1","Id":"{{{fileId}}}","Description":"Uploaded","Status":20,"ScoringCategories":{"$id":"2","$values":[]},
-         "Submissions":{"$id":"3","$values":[{"$id":"4","Score":3,"Status":20,"ScoringModelId":"{{{fileId}}}","EvaluationId":"{{{graph.Evaluation.Id}}}",
-           "UserId":"{{{userId}}}","User":{"$id":"5","Id":"{{{userId}}}","Name":"From the file"},
-           "TeamId":"{{{teamId}}}","Team":{"$id":"6","Id":"{{{teamId}}}","Name":"Filed team","TeamTypeId":"{{{teamType.Id}}}","EvaluationId":"{{{graph.Evaluation.Id}}}"},
-           "MoveNumber":5,"SubmissionCategories":{"$id":"7","$values":[]}}]},
-         "Memberships":{"$id":"8","$values":[]},"SeverityLevels":[]}
-        """;
-
-        var uploaded = await ReadAsync<ScoringModel>(await RootClient.PostAsync("api/scoringModels/json", Upload(json), Ct));
-
-        await using var context = NewContext();
-        Assert.Equal("From the file", (await context.Users.SingleAsync(x => x.Id == userId, Ct)).Name);
-        Assert.False(await context.Teams.AnyAsync(x => x.Id == teamId, Ct));
-        var submission = await context.Submissions.Include(x => x.Team).SingleAsync(x => x.ScoringModelId == uploaded.Id, Ct);
-        Assert.Equal(((Guid?)userId, "Filed team", (Guid?)graph.Evaluation.Id), (submission.UserId, submission.Team.Name, submission.Team.EvaluationId));
-    }
-
-    /// <summary>A submission a file lists twice (by reference) is copied, and stored, once.</summary>
-    [Fact]
-    public async Task A_scoring_model_file_listing_a_submission_twice_stores_it_once()
-    {
-        var graph = await SeedScoredSubmission();
-        var fileId = Guid.NewGuid();
-        var json = $$$"""
-        {"$id":"1","Id":"{{{fileId}}}","Description":"Uploaded","Status":20,"ScoringCategories":{"$id":"2","$values":[]},
-         "Submissions":{"$id":"3","$values":[{"$id":"4","Score":3,"Status":20,"ScoringModelId":"{{{fileId}}}","EvaluationId":"{{{graph.Evaluation.Id}}}",
-           "MoveNumber":6,"ScoringModel":{"$ref":"1"},"SubmissionCategories":{"$id":"5","$values":[]}},{"$ref":"4"}]},
-         "Memberships":{"$id":"6","$values":[]},"SeverityLevels":[]}
-        """;
-
-        var uploaded = await ReadAsync<ScoringModel>(await RootClient.PostAsync("api/scoringModels/json", Upload(json), Ct));
-
-        await using var context = NewContext();
-        Assert.Equal(6, (await context.Submissions.SingleAsync(x => x.ScoringModelId == uploaded.Id, Ct)).MoveNumber);
-    }
-
-    /// <summary>A submission a file names its user and team for by id alone is stored on that user and team.</summary>
-    [Fact]
-    public async Task A_scoring_model_file_stores_the_user_and_team_a_submission_names_by_id()
-    {
-        var graph = await SeedScoredSubmission();
-        var teamType = TestData.TeamType();
-        var team = TestData.Team(graph.Evaluation.Id, teamType.Id);
-        var user = TestData.User(name: "Scorer");
-        await Seed(teamType, team, user);
-        var fileId = Guid.NewGuid();
-        var json = $$$"""
-        {"$id":"1","Id":"{{{fileId}}}","Description":"Uploaded","Status":20,"ScoringCategories":{"$id":"2","$values":[]},
-         "Submissions":{"$id":"3","$values":[{"$id":"4","Score":3,"Status":20,"ScoringModelId":"{{{fileId}}}","EvaluationId":"{{{graph.Evaluation.Id}}}",
-           "UserId":"{{{user.Id}}}","TeamId":"{{{team.Id}}}","MoveNumber":5,"SubmissionCategories":{"$id":"5","$values":[]}}]},
-         "Memberships":{"$id":"6","$values":[]},"SeverityLevels":[]}
-        """;
-
-        var uploaded = await ReadAsync<ScoringModel>(await RootClient.PostAsync("api/scoringModels/json", Upload(json), Ct));
-
-        await using var context = NewContext();
-        var submission = await context.Submissions.SingleAsync(x => x.ScoringModelId == uploaded.Id, Ct);
-        Assert.Equal(((Guid?)user.Id, (Guid?)team.Id), (submission.UserId, submission.TeamId));
-    }
-
-    /// <summary>A submission category and option a file lists twice, or reaches again by a back-reference, are each copied, and stored, once.</summary>
-    [Fact]
-    public async Task A_scoring_model_file_with_repeated_references_in_a_submission_stores_each_row_once()
+    public async Task A_scoring_model_file_with_submissions_is_imported_without_them()
     {
         var graph = await SeedScoredSubmission();
         var fileId = Guid.NewGuid();
@@ -683,11 +575,9 @@ public class MappedResponseTests(DatabaseFixture fixture, CiteAppFactory factory
         var uploaded = await ReadAsync<ScoringModel>(await RootClient.PostAsync("api/scoringModels/json", Upload(json), Ct));
 
         await using var context = NewContext();
-        Assert.Equal((1, 1, 1, 1), (
-            await context.Submissions.CountAsync(x => x.ScoringModelId == uploaded.Id, Ct),
-            await context.SubmissionCategories.CountAsync(x => x.Submission.ScoringModelId == uploaded.Id, Ct),
-            await context.SubmissionOptions.CountAsync(x => x.SubmissionCategory.Submission.ScoringModelId == uploaded.Id, Ct),
-            await context.SubmissionComments.CountAsync(x => x.SubmissionOption.SubmissionCategory.Submission.ScoringModelId == uploaded.Id, Ct)));
+        Assert.Equal("Uploaded", uploaded.Description);
+        Assert.Equal(graph.Submission.Id, (await context.Submissions.SingleAsync(Ct)).Id);
+        Assert.False(await context.SubmissionCategories.AnyAsync(Ct));
     }
 
     // ---- Helpers ----------------------------------------------------------------------------------

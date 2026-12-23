@@ -60,14 +60,27 @@ public class MapperTests
         var model = new ScoringModelEntity { ScoringCategories = null, SeverityLevels = null }.ToScoringModel();
         var duty = new DutyEntity { DutyUsers = null }.ToDuty();
         var category = new ScoringCategory { ScoringOptions = null }.ToEntity();
-        var copy = new ScoringModelEntity { SeverityLevels = null, Submissions = null }.ToCopy();
+        var copy = new ScoringModelEntity { SeverityLevels = null }.ToCopy();
 
         Assert.Equal(0, team.Memberships.Count + team.Submissions.Count);
         Assert.Equal(0, evaluation.Teams.Count + evaluation.Moves.Count + evaluation.Submissions.Count);
         Assert.Equal(0, model.ScoringCategories.Count + model.SeverityLevels.Count);
         Assert.Empty(duty.Users);
         Assert.Empty(category.ScoringOptions);
-        Assert.Equal(0, copy.SeverityLevels.Count + copy.Submissions.Count);
+        Assert.Empty(copy.SeverityLevels);
+    }
+
+    [Fact]
+    public void A_scoring_model_copy_leaves_out_the_submissions_and_memberships()
+    {
+        var original = new ScoringModelEntity();
+        original.Submissions.Add(new SubmissionEntity());
+        original.Memberships.Add(new ScoringModelMembershipEntity());
+
+        var copy = original.ToCopy();
+
+        Assert.Empty(copy.Submissions);
+        Assert.Empty(copy.Memberships);
     }
 
     /// <summary>A scoring model copy keeps the original's audit fields, as AutoMapper's copy did, until the save overwrites them.</summary>

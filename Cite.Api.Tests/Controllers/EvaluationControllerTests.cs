@@ -889,6 +889,34 @@ public class EvaluationControllerTests(DatabaseFixture fixture, CiteAppFactory f
         Assert.False(await context.ScoringModels.AnyAsync(x => x.Id == Guid.Parse(newModelId), Ct));
     }
 
+    /// <summary>A scoring model created from the file is its own content only: the file's submissions are left out.</summary>
+    [Fact]
+    public async Task UploadJson_creates_a_new_scoring_model_without_the_files_submissions()
+    {
+        var graph = await Seed("New Model");
+        var exported = await (await RootClient.GetAsync($"api/evaluations/{graph.Evaluation.Id}/json", Ct)).Content.ReadAsStringAsync(Ct);
+        var json = System.Text.Json.Nodes.JsonNode.Parse(exported)!.AsObject();
+        var newModelId = Guid.NewGuid();
+        json["ScoringModelId"] = newModelId.ToString();
+        var scoringModel = json["ScoringModel"]!.AsObject();
+        scoringModel["Id"] = newModelId.ToString();
+        scoringModel["Submissions"] = System.Text.Json.Nodes.JsonNode.Parse($$$"""
+            {"$id":"900","$values":[{"$id":"901","MoveNumber":5,"EvaluationId":"{{{graph.Evaluation.Id}}}",
+              "User":{"$id":"902","Id":"{{{Guid.NewGuid()}}}","Name":"From the file"}}]}
+            """);
+        var before = await Counts();
+
+        var imported = await ReadAsync<Evaluation>(await RootClient.PostAsync("api/evaluations/json",
+            Upload(System.Text.Encoding.UTF8.GetBytes(json.ToJsonString())), Ct));
+
+        Assert.NotEqual(graph.ScoringModel.Id, imported.ScoringModelId);
+        // the file's own scoring model, and the evaluation's copy of it
+        Assert.Equal((before.Users, before.Submissions, before.ScoringModels + 2), await Counts());
+
+        Task<(int Users, int Submissions, int ScoringModels)> Counts() => ReadBack(async db => (
+            await db.Users.CountAsync(Ct), await db.Submissions.CountAsync(x => x.MoveNumber == 5, Ct), await db.ScoringModels.CountAsync(Ct)));
+    }
+
     /// <summary>A file's new scoring model is refused the embedded URL a save would be.</summary>
     [Fact]
     public async Task UploadJson_refuses_a_new_scoring_model_with_a_javascript_embedded_url_and_stores_nothing()
