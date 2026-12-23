@@ -47,6 +47,21 @@ public class UserControllerTests(DatabaseFixture fixture, CiteAppFactory factory
         Assert.Contains(users, x => x.Id == user.Id);
     }
 
+    /// <summary>A creator adds members to their own evaluations and scoring models, so a Create permission is enough.</summary>
+    [Theory]
+    [InlineData(SystemPermission.CreateEvaluations)]
+    [InlineData(SystemPermission.CreateScoringModels)]
+    public async Task GetAll_lists_the_users_for_a_caller_holding_only_a_Create_permission(SystemPermission permission)
+    {
+        var user = TestData.User();
+        await Seed(user);
+        var actor = await Actor().WithSystemPermissions(permission).SeedAsync();
+
+        var users = await ReadAsync<List<User>>(await Client(actor).GetAsync("api/users", Ct));
+
+        Assert.Contains(users, x => x.Id == user.Id);
+    }
+
     [Fact]
     public async Task GetAll_is_forbidden_for_a_caller_holding_only_ManageUsers()
     {
@@ -263,6 +278,26 @@ public class UserControllerTests(DatabaseFixture fixture, CiteAppFactory factory
         var users = await ReadAsync<List<UserIdentity>>(await Client(actor).GetAsync($"api/evaluations/{evaluation.Id}/users", Ct));
 
         Assert.Equal(member.Id, Assert.Single(users).Id);
+    }
+
+    /// <summary>The caller is on none of the evaluation's teams.</summary>
+    [Theory]
+    [InlineData(EvaluationPermission.EditEvaluation, HttpStatusCode.OK)]
+    [InlineData(EvaluationPermission.ManageEvaluation, HttpStatusCode.OK)]
+    [InlineData(EvaluationPermission.ViewEvaluation, HttpStatusCode.Forbidden)]
+    [InlineData(EvaluationPermission.ObserveEvaluation, HttpStatusCode.Forbidden)]
+    public async Task GetEvaluationUsers_answers_a_caller_who_can_edit_or_manage_the_evaluation(EvaluationPermission permission, HttpStatusCode expected)
+    {
+        var (evaluation, team) = await SeedEvaluationWithTeam();
+        var member = TestData.User();
+        await Seed(member, TestData.TeamMembership(team.Id, member.Id));
+        var actor = await Actor().OnEvaluation(evaluation.Id, permissions: [permission]).SeedAsync();
+
+        var response = await Client(actor).GetAsync($"api/evaluations/{evaluation.Id}/users", Ct);
+
+        await AssertStatus(expected, response);
+        if (expected == HttpStatusCode.OK)
+            Assert.Equal(member.Id, Assert.Single(await ReadAsync<List<UserIdentity>>(response)).Id);
     }
 
     [Fact]

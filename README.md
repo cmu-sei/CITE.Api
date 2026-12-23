@@ -31,11 +31,14 @@ System permissions apply across all of CITE and are granted by a user's System R
     * CreateEvaluations, ViewEvaluations, EditEvaluations, ManageEvaluations, ExecuteEvaluations, ObserveEvaluations
     * ViewUsers, ManageUsers, ViewRoles, ManageRoles, ViewGroups, ManageGroups, ViewTeamTypes, ManageTeamTypes
 
-The default System Roles are Administrator (all permissions), Content Developer and Observer.
+The default System Roles are:
+    * Administrator: all permissions
+    * Content Developer: create Evaluations and Scoring Models, manage the ones they created, and view every Scoring Model to create Evaluations from
+    * Observer: every View permission
 
 Resource permissions apply to a single evaluation, scoring model or team and are granted by a membership role on that resource. Evaluation and scoring model memberships can be held by a user or by a group; team memberships are held by users:
     * Evaluation: ViewEvaluation, EditEvaluation, ManageEvaluation, ExecuteEvaluation, ObserveEvaluation, ParticipateInEvaluation
-    * Scoring model: ViewScoringModel, EditScoringModel, ManageScoringModel
+    * Scoring model: ViewScoringModel, EditScoringModel, ManageScoringModel. EditEvaluation on an evaluation, or the EditEvaluations system permission, also allows viewing and editing that evaluation's scoring model
     * Team: ViewTeam, EditTeamScore, SubmitTeamScore, ManageTeam, ViewPastOfficialScore, ViewCurrentOfficialScore, EditOfficialScore
 
 The default Team Roles are Owner, Submitter, Contributor and Member, which run a team's own scoresheet and read past moves' official scores, and Official Scorer, which reads and scores the official score of the current move. Official score permissions on any of a user's teams in an evaluation apply to that evaluation's official score, so a facilitator is usually given the Official Scorer role on a team of their own (for example a white cell team). ManageTeam lets a team's Owner manage its memberships, but only an evaluation manager can give, change or remove a role that reads or scores the current move's official score.

@@ -21,7 +21,7 @@ namespace Cite.Api.Migrations.PostgreSQL.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.13")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "uuid-ossp");
@@ -1080,7 +1080,7 @@ namespace Cite.Api.Migrations.PostgreSQL.Migrations
                             Description = "Can create and manage their own Evaluations and Scoring Models.",
                             Immutable = false,
                             Name = "Content Developer",
-                            Permissions = new[] { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 14 }
+                            Permissions = new[] { 0, 1, 4, 12, 14 }
                         },
                         new
                         {

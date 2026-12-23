@@ -37,18 +37,19 @@ public class EvaluationControllerTests(DatabaseFixture fixture, CiteAppFactory f
         Assert.Contains(evaluations, x => x.Id == graph.Evaluation.Id);
     }
 
-    /// <summary>Without ViewEvaluations the list holds the evaluations the caller created, and not those it is a member of.</summary>
+    /// <summary>Without ViewEvaluations the list holds the evaluations the caller created and those it can view.</summary>
     [Fact]
-    public async Task GetAll_lists_only_the_evaluations_the_caller_created_for_a_caller_holding_ViewEvaluation_on_one()
+    public async Task GetAll_lists_the_evaluations_the_caller_created_and_the_one_it_holds_ViewEvaluation_on()
     {
         var actorId = Guid.NewGuid();
         var member = await Seed("Member Of");
+        await Seed("Neither");
         var created = await TestScenario.SeedEvaluationAsync(Db, Ct, "Created By", createdBy: actorId);
         var actor = await Actor().WithId(actorId).OnEvaluation(member.Evaluation.Id, permissions: [EvaluationPermission.ViewEvaluation]).SeedAsync();
 
         var evaluations = await ReadAsync<List<Evaluation>>(await Client(actor).GetAsync("api/evaluations", Ct));
 
-        Assert.Equal([created.Evaluation.Id], evaluations.Select(x => x.Id));
+        Assert.Equal(new[] { created.Evaluation.Id, member.Evaluation.Id }.Order(), evaluations.Select(x => x.Id).Order());
     }
 
     [Fact]
@@ -62,16 +63,16 @@ public class EvaluationControllerTests(DatabaseFixture fixture, CiteAppFactory f
         Assert.Empty(evaluations);
     }
 
-    /// <summary>The scoringModelId filter compares the scoring model id with each evaluation's creator.</summary>
     [Fact]
-    public async Task GetAll_filtered_by_scoring_model_omits_the_evaluation_scored_by_that_model()
+    public async Task GetAll_filtered_by_scoring_model_lists_the_evaluation_scored_by_that_model()
     {
         var graph = await Seed();
+        await Seed("Other Exercise");
 
         var evaluations = await ReadAsync<List<Evaluation>>(
             await RootClient.GetAsync($"api/evaluations?scoringModelId={graph.ScoringModel.Id}", Ct));
 
-        Assert.DoesNotContain(evaluations, x => x.Id == graph.Evaluation.Id);
+        Assert.Equal(graph.Evaluation.Id, Assert.Single(evaluations).Id);
     }
 
     [Fact]

@@ -54,19 +54,47 @@ public class ScoringModelControllerTests(DatabaseFixture fixture, CiteAppFactory
         Assert.Contains(models, x => x.Id == archived.Id);
     }
 
+    /// <summary>Without ViewScoringModels the list is what the caller created and what a membership lets them view.</summary>
     [Fact]
-    public async Task GetAll_lists_only_the_scoring_models_the_caller_created_for_a_caller_holding_ViewScoringModel_on_one()
+    public async Task GetAll_lists_the_scoring_models_the_caller_created_or_can_view()
     {
         var actorId = Guid.NewGuid();
         var created = TestData.ScoringModel("Mine");
         created.CreatedBy = actorId;
-        var other = TestData.ScoringModel("Theirs");
-        await Seed(created, other);
-        var actor = await Actor().WithId(actorId).OnScoringModel(other.Id, permissions: [ScoringModelPermission.ViewScoringModel]).SeedAsync();
+        var shared = TestData.ScoringModel("Shared");
+        var manageOnly = TestData.ScoringModel("Manage only");
+        await Seed(created, shared, manageOnly, TestData.ScoringModel("Theirs"));
+        var actor = await Actor().WithId(actorId)
+            .OnScoringModel(shared.Id, permissions: [ScoringModelPermission.ViewScoringModel])
+            .OnScoringModel(manageOnly.Id, permissions: [ScoringModelPermission.ManageScoringModel])
+            .SeedAsync();
 
         var models = await ReadAsync<List<ScoringModel>>(await Client(actor).GetAsync("api/scoringModels", Ct));
 
-        Assert.Equal([created.Id], models.Select(x => x.Id));
+        Assert.Equal(new[] { created.Id, shared.Id }.Order(), models.Select(x => x.Id).Order());
+    }
+
+    /// <summary>EditEvaluations covers the scoring models of evaluations, not the templates evaluations are created from.</summary>
+    [Theory]
+    [InlineData(true, HttpStatusCode.OK)]
+    [InlineData(false, HttpStatusCode.Forbidden)]
+    public async Task A_caller_holding_EditEvaluations_views_and_edits_only_an_evaluations_scoring_model(bool ofAnEvaluation, HttpStatusCode expected)
+    {
+        var template = TestData.ScoringModel();
+        await Seed(template);
+        var owned = (await TestScenario.SeedEvaluationAsync(Db, Ct)).ScoringModel;
+        var model = ofAnEvaluation ? owned : template;
+        var description = model.Description;
+        var client = Client(await Actor().WithSystemPermissions(SystemPermission.EditEvaluations).SeedAsync());
+
+        await AssertStatus(expected, await client.GetAsync($"api/scoringModels/{model.Id}", Ct));
+        await AssertStatus(expected, await client.PutAsJsonAsync($"api/scoringModels/{model.Id}", new { id = model.Id, description = "Edited", calculationEquation = "{sum}" }, Ct));
+        await AssertStatus(HttpStatusCode.Forbidden, await client.DeleteAsync($"api/scoringModels/{model.Id}", Ct));
+        var listed = await ReadAsync<List<ScoringModel>>(await client.GetAsync("api/scoringModels", Ct));
+
+        Assert.Equal(owned.Id, Assert.Single(listed).Id);
+        await using var db = NewContext();
+        Assert.Equal(ofAnEvaluation ? "Edited" : description, (await db.ScoringModels.SingleAsync(x => x.Id == model.Id, Ct)).Description);
     }
 
     [Fact]
@@ -662,6 +690,8 @@ public class ScoringModelControllerTests(DatabaseFixture fixture, CiteAppFactory
         Assert.NotEqual(model.Id, imported.Id);
         Assert.Equal("Template *copy by Importer*", imported.Description);
         Assert.Single(imported.ScoringCategories);
+        // the importer owns the copy, so can delete it
+        await AssertStatus(HttpStatusCode.NoContent, await Client(actor).DeleteAsync($"api/scoringModels/{imported.Id}", Ct));
     }
 
     /// <summary>

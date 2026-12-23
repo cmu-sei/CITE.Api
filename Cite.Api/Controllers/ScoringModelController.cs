@@ -12,7 +12,6 @@ using Cite.Api.Data.Enumerations;
 using Cite.Api.Infrastructure.Authorization;
 using Cite.Api.Infrastructure.Extensions;
 using Cite.Api.Infrastructure.Exceptions;
-using Cite.Api.Infrastructure.Identity;
 using Cite.Api.Infrastructure.QueryParameters;
 using Cite.Api.Services;
 using Cite.Api.ViewModels;
@@ -24,20 +23,20 @@ namespace Cite.Api.Controllers
     {
         private readonly IScoringModelService _scoringModelService;
         private readonly ICiteAuthorizationService _authorizationService;
-        private readonly IIdentityResolver _identityResolver;
 
-        public ScoringModelController(IScoringModelService scoringModelService, ICiteAuthorizationService authorizationService, IIdentityResolver identityResolver)
+        public ScoringModelController(IScoringModelService scoringModelService, ICiteAuthorizationService authorizationService)
         {
             _scoringModelService = scoringModelService;
             _authorizationService = authorizationService;
-            _identityResolver = identityResolver;
         }
 
         /// <summary>
         /// Gets ScoringModels
         /// </summary>
         /// <remarks>
-        /// Returns a list of ScoringModels.
+        /// Returns every ScoringModel to a caller with the ViewScoringModels permission. Anyone else gets the ones
+        /// they created and the ones they have ViewScoringModel on, and with the EditEvaluations permission, the
+        /// ones that belong to an Evaluation.
         /// </remarks>
         /// <param name="queryParameters">Result filtering criteria</param>
         /// <param name="ct"></param>
@@ -47,19 +46,8 @@ namespace Cite.Api.Controllers
         [SwaggerOperation(OperationId = "getScoringModels")]
         public async Task<IActionResult> Get([FromQuery] ScoringModelGet queryParameters, CancellationToken ct)
         {
-            var userIdString = _identityResolver.GetId().ToString();
-            var list = new List<ScoringModel>();
-            // get ALL scoring models
-            if (await _authorizationService.AuthorizeAsync([SystemPermission.ViewScoringModels], ct))
-            {
-                list = (await _scoringModelService.GetAsync(queryParameters, ct)).ToList();
-            }
-            // get scoring models the user can access
-            else if (queryParameters.UserId == null || queryParameters.UserId == userIdString)
-            {
-                queryParameters.UserId = userIdString;
-                list = (await _scoringModelService.GetAsync(queryParameters, ct)).ToList();
-            }
+            var canViewAll = await _authorizationService.AuthorizeAsync([SystemPermission.ViewScoringModels], ct);
+            var list = (await _scoringModelService.GetAsync(queryParameters, canViewAll, ct)).ToList();
             AddPermissions(list);
 
             return Ok(list);
@@ -97,7 +85,7 @@ namespace Cite.Api.Controllers
         /// <remarks>
         /// Creates a new ScoringModel with the attributes specified, and the categories and options sent with it as new rows of it
         /// <para />
-        /// Accessible only to a ContentDeveloper or an Administrator
+        /// Requires the CreateScoringModels permission
         /// </remarks>
         /// <param name="scoringModel">The data used to create the ScoringModel</param>
         /// <param name="ct"></param>
@@ -121,7 +109,7 @@ namespace Cite.Api.Controllers
         /// <remarks>
         /// Creates a new ScoringModel from the specified existing ScoringModel
         /// <para />
-        /// Accessible only to a ContentDeveloper or an Administrator
+        /// Requires the CreateScoringModels permission, and either the ViewScoringModels permission or ViewScoringModel on the ScoringModel
         /// </remarks>
         /// <param name="id">The ID of the ScoringModel to be copied</param>
         /// <param name="ct"></param>
@@ -147,7 +135,7 @@ namespace Cite.Api.Controllers
         /// Updates a ScoringModel with the attributes specified.
         /// The ID from the route MUST MATCH the ID contained in the scoringModel parameter
         /// <para />
-        /// Accessible only to a ContentDeveloper or an Administrator
+        /// Requires the EditScoringModels permission or EditScoringModel on the ScoringModel, or being able to edit the Evaluation it belongs to
         /// </remarks>
         /// <param name="id">The Id of the ScoringModel to update</param>
         /// <param name="scoringModel">The updated ScoringModel values</param>
@@ -172,7 +160,7 @@ namespace Cite.Api.Controllers
         /// <remarks>
         /// Deletes a  ScoringModel with the specified id
         /// <para />
-        /// Accessible only to a ContentDeveloper or an Administrator
+        /// Requires the ManageScoringModels permission, or ManageScoringModel on the ScoringModel
         /// </remarks>
         /// <param name="id">The id of the ScoringModel to delete</param>
         /// <param name="ct"></param>

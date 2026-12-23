@@ -276,32 +276,39 @@ namespace Cite.Api.Services
                 claims.Add(new Claim(AuthorizationConstants.EvaluationPermissionClaimType, permissionsClaim.ToString()));
             }
 
+            // Whoever can edit an evaluation can edit its scoring model too
+            var editableEvaluationIds = claims
+                .Where(x => x.Type == AuthorizationConstants.EvaluationPermissionClaimType)
+                .Select(x => EvaluationPermissionClaim.FromString(x.Value))
+                .Where(x => x.Permissions.Contains(EvaluationPermission.EditEvaluation))
+                .Select(x => x.EvaluationId)
+                .ToList();
+            var scoringModelPermissionsById = await db.ScoringModels
+                .Where(x => x.EvaluationId.HasValue && editableEvaluationIds.Contains(x.EvaluationId.Value))
+                .Select(x => x.Id)
+                .ToDictionaryAsync(x => x, _ => new List<ScoringModelPermission> { ScoringModelPermission.ViewScoringModel, ScoringModelPermission.EditScoringModel });
+
             // Get ScoringModel Permissions
             var scoringModelMemberships = await db.ScoringModelMemberships
                 .Where(x => x.UserId == userId || (x.GroupId.HasValue && groupIds.Contains(x.GroupId.Value)))
                 .Include(x => x.Role)
-                .GroupBy(x => x.ScoringModelId)
                 .ToListAsync();
 
-            foreach (var group in scoringModelMemberships)
+            foreach (var membership in scoringModelMemberships)
             {
-                var scoringModelPermissions = new List<ScoringModelPermission>();
-
-                foreach (var membership in group)
+                if (!scoringModelPermissionsById.TryGetValue(membership.ScoringModelId, out var scoringModelPermissions))
                 {
-                    if (membership.Role.AllPermissions)
-                    {
-                        scoringModelPermissions.AddRange(Enum.GetValues<ScoringModelPermission>());
-                    }
-                    else
-                    {
-                        scoringModelPermissions.AddRange(membership.Role.Permissions);
-                    }
+                    scoringModelPermissionsById[membership.ScoringModelId] = scoringModelPermissions = [];
                 }
 
+                scoringModelPermissions.AddRange(membership.Role.AllPermissions ? Enum.GetValues<ScoringModelPermission>() : membership.Role.Permissions);
+            }
+
+            foreach (var (scoringModelId, scoringModelPermissions) in scoringModelPermissionsById)
+            {
                 var permissionsClaim = new ScoringModelPermissionClaim
                 {
-                    ScoringModelId = group.Key,
+                    ScoringModelId = scoringModelId,
                     Permissions = scoringModelPermissions.Distinct().ToArray()
                 };
 

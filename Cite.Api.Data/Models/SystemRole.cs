@@ -55,16 +55,13 @@ public class SystemRoleEntityConfiguration : IEntityTypeConfiguration<SystemRole
                 AllPermissions = false,
                 Immutable = false,
                 Permissions = [
+                    // a system permission covers every item, so only Create: the creator's own membership
+                    // gives the rest. ViewScoringModels is the exception: an evaluation is made from a shared
+                    // scoring model, here and in Blueprint, which lists them as the user. Roles and groups are
+                    // listed when adding members.
                     SystemPermission.CreateScoringModels,
                     SystemPermission.ViewScoringModels,
-                    SystemPermission.EditScoringModels,
-                    SystemPermission.ManageScoringModels,
                     SystemPermission.CreateEvaluations,
-                    SystemPermission.ViewEvaluations,
-                    SystemPermission.EditEvaluations,
-                    SystemPermission.ManageEvaluations,
-                    SystemPermission.ExecuteEvaluations,
-                    SystemPermission.ObserveEvaluations,
                     SystemPermission.ViewRoles,
                     SystemPermission.ViewGroups
                 ],

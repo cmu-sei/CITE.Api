@@ -32,7 +32,7 @@ namespace Cite.Api.Services
 {
     public interface IScoringModelService
     {
-        Task<IEnumerable<ViewModels.ScoringModel>> GetAsync(ScoringModelGet queryParameters, CancellationToken ct);
+        Task<IEnumerable<ViewModels.ScoringModel>> GetAsync(ScoringModelGet queryParameters, bool canViewAll, CancellationToken ct);
         Task<ViewModels.ScoringModel> GetAsync(Guid id, bool hasPermission, bool viewAsAdmin, CancellationToken ct);
         Task<ViewModels.ScoringModel> CreateAsync(ViewModels.CreateScoringModelRequest scoringModel, CancellationToken ct);
         Task<ViewModels.ScoringModel> CopyAsync(Guid scoringModelId, CancellationToken ct, string descriptionSuffix = null);
@@ -66,7 +66,7 @@ namespace Cite.Api.Services
             _mainHub = mainHub;
         }
 
-        public async Task<IEnumerable<ViewModels.ScoringModel>> GetAsync(ScoringModelGet queryParameters, CancellationToken ct)
+        public async Task<IEnumerable<ViewModels.ScoringModel>> GetAsync(ScoringModelGet queryParameters, bool canViewAll, CancellationToken ct)
         {
             // filter based on user
             var userId = Guid.Empty;
@@ -80,11 +80,27 @@ namespace Cite.Api.Services
             // filter based on description
             string description = queryParameters.Description;
             var hasDescription = !String.IsNullOrEmpty(description);
-            var scoringModelList = await _context.ScoringModels.Where(sm =>
+            IQueryable<ScoringModelEntity> scoringModels = _context.ScoringModels;
+            // the ones the user created, the ones a membership, their own or a group's, lets them view, and for a
+            // caller who can edit every evaluation, every evaluation's own
+            if (!canViewAll)
+            {
+                var currentUserId = _user.GetId();
+                var viewableIds = _authorizationService.GetScoringModelPermissions()
+                    .Where(x => x.Permissions.Contains(ScoringModelPermission.ViewScoringModel))
+                    .Select(x => x.ScoringModelId)
+                    .ToList();
+                var canEditEvaluations = _authorizationService.GetSystemPermissions().Contains(SystemPermission.EditEvaluations);
+                scoringModels = scoringModels.Where(sm =>
+                    sm.CreatedBy == currentUserId ||
+                    viewableIds.Contains(sm.Id) ||
+                    (canEditEvaluations && sm.EvaluationId != null));
+            }
+            var scoringModelList = await scoringModels.Where(sm =>
                 (!hasUserId || sm.CreatedBy == userId) &&
                 (includeArchived || sm.Status != ItemStatus.Archived) &&
                 (!hasDescription || sm.Description.Contains(description))
-            ).ToListAsync();
+            ).ToListAsync(ct);
 
             return scoringModelList.Select(x => x.ToScoringModel()).ToList();
         }
@@ -164,6 +180,7 @@ namespace Cite.Api.Services
             }
 
             _context.ScoringModels.Add(scoringModelEntity);
+            AddOwner(scoringModelEntity.Id, userId);
             await _context.SaveChangesAsync(ct);
 
             return await GetAsync(scoringModelEntity.Id, true, true, ct);
@@ -235,6 +252,7 @@ namespace Cite.Api.Services
 
             // Single save for the entire graph
             _context.ScoringModels.Add(newScoringModel);
+            AddOwner(newScoringModelId, currentUserId);
             await _context.SaveChangesAsync(ct);
 
             _logger.LogInformation($"Successfully copied scoring model {newScoringModelId}");
@@ -249,6 +267,15 @@ namespace Cite.Api.Services
 
             return scoringModelEntity;
         }
+
+        /// <summary>
+        /// Makes the creator the scoring model's Owner, as an evaluation's creator is. The caller saves.
+        /// </summary>
+        private void AddOwner(Guid scoringModelId, Guid userId) =>
+            _context.ScoringModelMemberships.Add(new ScoringModelMembershipEntity(scoringModelId, userId, null)
+            {
+                RoleId = ScoringModelRoleEntityDefaults.ScoringModelOwnerRoleId
+            });
 
         public async Task<Tuple<MemoryStream, string>> DownloadJsonAsync(Guid scoringModelId, CancellationToken ct)
         {

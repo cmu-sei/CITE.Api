@@ -39,7 +39,7 @@ namespace Cite.Api.Services
     /// not holding the system ViewEvaluations or ManageEvaluations permission. Those exceptions can already
     /// read every submission with its names (<c>evaluations/{id}/submissions</c>, <c>submissions</c>, and the
     /// hub's admin data group), so masking them would hide nothing. That includes the default system Observer
-    /// and Content Developer roles, which hold ViewEvaluations: only the evaluation's own Observer and
+    /// role, which holds ViewEvaluations: only the evaluation's own Observer and
     /// Facilitator roles, or a system role with ObserveEvaluations but not ViewEvaluations, are masked on a
     /// team they are not on. The official submission is the evaluation staff's, not a team member's, so it is
     /// never masked.

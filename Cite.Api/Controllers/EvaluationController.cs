@@ -24,20 +24,19 @@ namespace Cite.Api.Controllers
     {
         private readonly IEvaluationService _evaluationService;
         private readonly ICiteAuthorizationService _authorizationService;
-        private readonly IIdentityResolver _identityResolver;
 
-        public EvaluationController(IEvaluationService evaluationService, ICiteAuthorizationService authorizationService, IIdentityResolver identotyResolver)
+        public EvaluationController(IEvaluationService evaluationService, ICiteAuthorizationService authorizationService)
         {
             _evaluationService = evaluationService;
             _authorizationService = authorizationService;
-            _identityResolver = identotyResolver;
         }
 
         /// <summary>
         /// Gets Evaluations
         /// </summary>
         /// <remarks>
-        /// Returns a list of Evaluations.
+        /// Returns every Evaluation to a caller with the ViewEvaluations permission. Anyone else gets the ones they
+        /// created and the ones a membership, their own or a group's, lets them view.
         /// </remarks>
         /// <param name="queryParameters">Result filtering criteria</param>
         /// <param name="ct"></param>
@@ -47,19 +46,8 @@ namespace Cite.Api.Controllers
         [SwaggerOperation(OperationId = "getEvaluations")]
         public async Task<IActionResult> Get([FromQuery] EvaluationGet queryParameters, CancellationToken ct)
         {
-            var userIdString = _identityResolver.GetId().ToString();
-            var list = new List<Evaluation>();
-            // get ALL evaluations
-            if (await _authorizationService.AuthorizeAsync([SystemPermission.ViewEvaluations], ct))
-            {
-                list = (await _evaluationService.GetAsync(queryParameters, ct)).ToList();
-            }
-            // get evaluations  the user can access
-            else if (queryParameters.UserId == null || queryParameters.UserId == userIdString)
-            {
-                queryParameters.UserId = userIdString;
-                list = (await _evaluationService.GetAsync(queryParameters, ct)).ToList();
-            }
+            var canViewAll = await _authorizationService.AuthorizeAsync([SystemPermission.ViewEvaluations], ct);
+            var list = (await _evaluationService.GetAsync(queryParameters, canViewAll, ct)).ToList();
             AddPermissions(list);
 
             return Ok(list);
@@ -116,7 +104,7 @@ namespace Cite.Api.Controllers
         /// <remarks>
         /// Creates a new Evaluation with the attributes specified
         /// <para />
-        /// Accessible only to a ContentDeveloper or an Administrator
+        /// Requires the CreateEvaluations permission
         /// </remarks>
         /// <param name="evaluation">The data used to create the Evaluation</param>
         /// <param name="ct"></param>
@@ -140,7 +128,7 @@ namespace Cite.Api.Controllers
         /// <remarks>
         /// Creates a new Evaluation from the specified existing Evaluation
         /// <para />
-        /// Accessible only to a ContentDeveloper or an Administrator
+        /// Requires the CreateEvaluations permission, and either the ViewEvaluations permission or ViewEvaluation on the Evaluation
         /// </remarks>
         /// <param name="id">The ID of the Evaluation to be copied</param>
         /// <param name="ct"></param>
@@ -166,7 +154,7 @@ namespace Cite.Api.Controllers
         /// Updates an Evaluation with the attributes specified.
         /// The ID from the route MUST MATCH the ID contained in the evaluation parameter
         /// <para />
-        /// Accessible only to a ContentDeveloper or an Administrator
+        /// Requires the EditEvaluations permission, or EditEvaluation on the Evaluation
         /// </remarks>
         /// <param name="id">The Id of the Evaluation to update</param>
         /// <param name="evaluation">The updated Evaluation values</param>
@@ -238,7 +226,7 @@ namespace Cite.Api.Controllers
         /// <remarks>
         /// Deletes an Evaluation with the specified id
         /// <para />
-        /// Accessible only to a ContentDeveloper or an Administrator
+        /// Requires the ManageEvaluations permission, or ManageEvaluation on the Evaluation
         /// </remarks>
         /// <param name="id">The id of the Evaluation to delete</param>
         /// <param name="ct"></param>

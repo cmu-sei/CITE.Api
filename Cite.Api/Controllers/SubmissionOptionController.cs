@@ -99,7 +99,7 @@ namespace Cite.Api.Controllers
         /// <remarks>
         /// Creates a new SubmissionOption with the attributes specified
         /// <para />
-        /// Accessible only to a ContentDeveloper or an Administrator
+        /// Requires the ManageEvaluations permission, or ManageEvaluation on the Evaluation
         /// </remarks>
         /// <param name="submissionOption">The data used to create the SubmissionOption</param>
         /// <param name="ct"></param>
@@ -122,7 +122,7 @@ namespace Cite.Api.Controllers
         /// Updates a SubmissionOption with the attributes specified.
         /// The ID from the route MUST MATCH the ID contained in the submissionOption parameter
         /// <para />
-        /// Accessible only to a ContentDeveloper or an Administrator
+        /// Requires the ManageEvaluations permission, or ManageEvaluation on the Evaluation
         /// </remarks>
         /// <param name="id">The Id of the SubmissionOption to update</param>
         /// <param name="submissionOption">The updated SubmissionOption values</param>
@@ -185,7 +185,7 @@ namespace Cite.Api.Controllers
         /// <remarks>
         /// Deletes a  SubmissionOption with the specified id
         /// <para />
-        /// Accessible only to a ContentDeveloper or an Administrator
+        /// Requires the ManageEvaluations permission, or ManageEvaluation on the Evaluation
         /// </remarks>
         /// <param name="id">The id of the SubmissionOption to delete</param>
         /// <param name="ct"></param>

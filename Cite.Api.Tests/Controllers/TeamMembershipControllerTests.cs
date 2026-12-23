@@ -14,7 +14,7 @@ using Cite.Api.ViewModels;
 namespace Cite.Api.Tests.Controllers;
 
 /// <summary>
-/// <c>TeamMembershipsController</c>: memberships are read with ViewTeam (or view or observe on the team's
+/// <c>TeamMembershipsController</c>: memberships are read with ViewTeam (or view, observe or manage on the team's
 /// evaluation) and managed with ManageTeam (or ManageEvaluation on the team's evaluation). A membership whose
 /// role reads or scores the current move's official score is given, changed or removed only with ManageEvaluation.
 /// </summary>
@@ -41,6 +41,7 @@ public class TeamMembershipControllerTests(DatabaseFixture fixture, CiteAppFacto
     [Theory]
     [InlineData(EvaluationPermission.ViewEvaluation)]
     [InlineData(EvaluationPermission.ObserveEvaluation)]
+    [InlineData(EvaluationPermission.ManageEvaluation)]
     public async Task GetAll_lists_the_memberships_to_a_caller_holding_an_evaluation_permission_on_the_teams_evaluation(EvaluationPermission permission)
     {
         var (graph, membership) = await SeedWithMember();
@@ -114,6 +115,7 @@ public class TeamMembershipControllerTests(DatabaseFixture fixture, CiteAppFacto
     [Theory]
     [InlineData(EvaluationPermission.ViewEvaluation)]
     [InlineData(EvaluationPermission.ObserveEvaluation)]
+    [InlineData(EvaluationPermission.ManageEvaluation)]
     public async Task Get_returns_the_membership_to_a_caller_holding_an_evaluation_permission_on_the_teams_evaluation(EvaluationPermission permission)
     {
         var (graph, membership) = await SeedWithMember();

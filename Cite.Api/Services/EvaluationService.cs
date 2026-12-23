@@ -28,7 +28,7 @@ namespace Cite.Api.Services
 {
     public interface IEvaluationService
     {
-        Task<IEnumerable<ViewModels.Evaluation>> GetAsync(EvaluationGet queryParameters, CancellationToken ct);
+        Task<IEnumerable<ViewModels.Evaluation>> GetAsync(EvaluationGet queryParameters, bool canViewAll, CancellationToken ct);
         Task<IEnumerable<ViewModels.Evaluation>> GetMineAsync(CancellationToken ct);
         Task<ViewModels.Evaluation> GetAsync(Guid id, CancellationToken ct);
         Task<ViewModels.Evaluation> CreateAsync(ViewModels.Evaluation evaluation, CancellationToken ct);
@@ -75,54 +75,38 @@ namespace Cite.Api.Services
             _logger = logger;
         }
 
-        public async Task<IEnumerable<Evaluation>> GetAsync(EvaluationGet queryParameters, CancellationToken ct)
+        public async Task<IEnumerable<Evaluation>> GetAsync(EvaluationGet queryParameters, bool canViewAll, CancellationToken ct)
         {
-            IQueryable<EvaluationEntity> evaluations = null;
+            IQueryable<EvaluationEntity> evaluations = _context.Evaluations.Include(e => e.Moves);
+            // the ones the user created, and the ones a membership, their own or a group's, lets them view
+            if (!canViewAll)
+            {
+                var currentUserId = _user.GetId();
+                var viewableIds = _authorizationService.GetEvaluationPermissions()
+                    .Where(x => x.Permissions.Contains(EvaluationPermission.ViewEvaluation))
+                    .Select(x => x.EvaluationId)
+                    .ToList();
+                evaluations = evaluations.Where(e => e.CreatedBy == currentUserId || viewableIds.Contains(e.Id));
+            }
             // filter based on user
             if (!String.IsNullOrEmpty(queryParameters.UserId))
             {
-                Guid userId;
-                Guid.TryParse(queryParameters.UserId, out userId);
-                evaluations = _context.Evaluations
-                    .Include(e => e.Moves)
-                    .Where(sm => sm.CreatedBy == userId);
+                Guid.TryParse(queryParameters.UserId, out var userId);
+                evaluations = evaluations.Where(e => e.CreatedBy == userId);
             }
             // filter based on Scoring Model
             if (!String.IsNullOrEmpty(queryParameters.ScoringModelId))
             {
-                Guid scoringModelId;
-                Guid.TryParse(queryParameters.ScoringModelId, out scoringModelId);
-                if (evaluations == null)
-                {
-                    evaluations = _context.Evaluations
-                        .Include(e => e.Moves)
-                        .Where(sm => sm.CreatedBy == scoringModelId);
-                }
-                else
-                {
-                    evaluations = evaluations.Where(sm => sm.CreatedBy == scoringModelId);
-                }
+                Guid.TryParse(queryParameters.ScoringModelId, out var scoringModelId);
+                evaluations = evaluations.Where(e => e.ScoringModelId == scoringModelId);
             }
             // filter based on description
             if (!String.IsNullOrEmpty(queryParameters.Description))
             {
-                if (evaluations == null)
-                {
-                    evaluations = _context.Evaluations
-                        .Include(e => e.Moves)
-                        .Where(sm => sm.Description.Contains(queryParameters.Description));
-                }
-                else
-                {
-                    evaluations = evaluations.Where(sm => sm.Description.Contains(queryParameters.Description));
-                }
-            }
-            else if (evaluations == null)
-            {
-                evaluations = _context.Evaluations.Include(e => e.Moves);
+                evaluations = evaluations.Where(e => e.Description.Contains(queryParameters.Description));
             }
 
-            return (await evaluations.ToListAsync()).Select(x => x.ToEvaluation()).ToList();
+            return (await evaluations.ToListAsync(ct)).Select(x => x.ToEvaluation()).ToList();
         }
 
         public async Task<IEnumerable<ViewModels.Evaluation>> GetMineAsync(CancellationToken ct)
@@ -298,6 +282,10 @@ namespace Cite.Api.Services
             {
                 _context.ScoringModels.Add(newSm);       // cascades to categories + options
                 _context.Evaluations.Add(newEval);        // cascades to teams + moves
+                _context.ScoringModelMemberships.Add(new ScoringModelMembershipEntity(newScoringModelId, currentUserId, null)
+                {
+                    RoleId = ScoringModelRoleEntityDefaults.ScoringModelOwnerRoleId
+                });
                 _context.EvaluationMemberships.Add(new EvaluationMembershipEntity
                 {
                     UserId = currentUserId,
