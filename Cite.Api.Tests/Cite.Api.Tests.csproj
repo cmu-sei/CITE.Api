@@ -28,6 +28,8 @@
   <!-- The repository has no central package management, so the test packages' versions are written here.
        The hosting, SignalR client and Testcontainers packages come through Crucible.Common.Testing. -->
   <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.16" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.16" />
     <PackageReference Include="xunit.v3" Version="4.0.4" />
     <PackageReference Include="coverlet.MTP" Version="10.1.1" />
     <PackageReference Include="NSubstitute" Version="6.2.0" />
